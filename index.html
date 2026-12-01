@@ -221,6 +221,7 @@
     </main>
   </div>
   <div id="overlay-root"></div>
+  <script src="./supabase-config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
@@ -299,7 +300,16 @@
       if (error) toast("Không đăng xuất được: " + error.message);
     });
     function cloudConfig() {
-      try { return JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || "null"); }
+      try {
+        const saved = JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || "null");
+        if (saved?.url && saved?.anonKey) return saved;
+        const deployConfig = window.SUPABASE_CONFIG;
+        if (deployConfig?.url && deployConfig?.anonKey &&
+          !/YOUR[-_ ]|REPLACE[-_ ]|placeholder/i.test(deployConfig.url + deployConfig.anonKey)) {
+          return { url: String(deployConfig.url).trim().replace(/\/+$/, ""), anonKey: String(deployConfig.anonKey).trim() };
+        }
+        return null;
+      }
       catch (error) { console.error("Cấu hình Supabase bị lỗi:", error); return null; }
     }
     function authStatus(message, isError = true) {

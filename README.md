@@ -6,8 +6,8 @@
 
 1. Tạo dự án Supabase và chạy `supabase-schema.sql` trong **SQL Editor**.
 2. Bật Email trong **Authentication → Providers**. Nếu bật xác nhận email, cấu hình Site URL và Redirect URLs cho domain Vercel.
-3. Mở ứng dụng, nhập **Project URL** và khóa **anon/public** từ **Project Settings → API**.
-4. Đăng ký tài khoản. Nếu ứng dụng tìm thấy dữ liệu cũ trên trình duyệt, xác nhận khi được hỏi để tải dữ liệu lên cloud.
+3. Điền **Project URL** và khóa **anon/public** từ **Project Settings → API** vào `supabase-config.js`, rồi commit/push lên GitHub để Vercel triển khai.
+4. Mở trang Vercel và đăng ký tài khoản. Nếu ứng dụng tìm thấy dữ liệu cũ trên trình duyệt, xác nhận khi được hỏi để tải dữ liệu lên cloud.
 
 Chỉ dùng khóa anon/public trên trình duyệt; tuyệt đối không đưa `service_role` key vào ứng dụng.
 
