@@ -4,17 +4,18 @@
 
 ## Thiết lập Supabase
 
-1. Tạo dự án Supabase và chạy `supabase-schema.sql` trong **SQL Editor**.
-2. Trong **Authentication → Providers → Email**, tắt **Confirm email** để tài khoản tên đăng nhập hoạt động ngay, không cần hộp thư. Ứng dụng tạo email nội bộ kết thúc bằng `.invalid`; người dùng chỉ nhập tên đăng nhập và mật khẩu.
-3. Trong **Edge Functions → Create new edge function**, tạo function tên **store-api**, thay nội dung `index.ts` bằng mã trong `supabase/functions/store-api/index.ts`, giữ JWT verification bật rồi Deploy. Hoặc từ thư mục dự án, chạy `supabase functions deploy store-api`.
-4. Điền **Project URL** và khóa **anon/public** từ **Project Settings → API** vào `supabase-config.js`, rồi commit/push lên GitHub để Vercel triển khai.
-5. Mở trang Vercel và đăng ký tài khoản. Nếu ứng dụng tìm thấy dữ liệu cũ trên trình duyệt, xác nhận khi được hỏi để tải dữ liệu lên cloud.
+1. Tạo dự án Supabase và chạy (hoặc chạy lại để cập nhật) `supabase-schema.sql` trong **SQL Editor**.
+2. Giữ **Authentication → Providers → Email** bật. `store-signup` đánh dấu tài khoản đã xác nhận ở phía server, nên không gửi email xác nhận.
+3. Tạo Edge Function **store-api**, dán `supabase/functions/store-api/index.ts`, giữ JWT verification bật rồi Deploy. Có thể dùng CLI: `supabase functions deploy store-api`.
+4. Tạo Edge Function **store-signup**, dán `supabase/functions/store-signup/index.ts`, tắt JWT verification riêng cho function này rồi Deploy. Đây là endpoint đăng ký công khai; nó chỉ tạo tài khoản, giới hạn 10 lần/giờ theo địa chỉ IP và không cho truy cập dữ liệu cửa hàng. CLI: `supabase functions deploy store-signup --no-verify-jwt`. Nếu `SUPABASE_SERVICE_ROLE_KEY` chưa có trong Edge Function Secrets, thêm secret này ở phía Supabase; không đưa key này vào GitHub hoặc trình duyệt.
+5. Điền **Project URL** và khóa **anon/public** từ **Project Settings → API** vào `supabase-config.js`, rồi commit/push lên GitHub để Vercel triển khai.
+6. Mở trang Vercel và đăng ký bằng tên đăng nhập và mật khẩu.
 
-Trong màn hình Edge Function như ảnh, tên hàm cần nhập là `store-api`. Hàm này chỉ có hai hành động `load` và `save`, lấy danh tính từ JWT đăng nhập và dùng chính quyền RLS của người dùng.
+Tạo hai function với hai tên riêng: `store-api` (JWT verification bật) và `store-signup` (JWT verification tắt). Không thay thế `store-api` bằng mã đăng ký.
 
 Tên đăng nhập dài 3–32 ký tự, dùng chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang. Tài khoản cũ đã tạo bằng email vẫn có thể đăng nhập bằng email ở ô tên đăng nhập.
 
-Chỉ dùng khóa anon/public trên trình duyệt; tuyệt đối không đưa `service_role` key vào ứng dụng hoặc Edge Function. Edge Function dùng JWT người dùng để xác thực và RLS để giới hạn dữ liệu.
+Chỉ dùng khóa anon/public trên trình duyệt. `service_role` chỉ được dùng phía máy chủ trong Secrets của `store-signup`; tuyệt đối không đưa khóa này vào ứng dụng trình duyệt hoặc GitHub. `store-api` xác thực JWT và dùng RLS để giới hạn dữ liệu.
 
 ## Dữ liệu
 

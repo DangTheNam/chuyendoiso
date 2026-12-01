@@ -399,12 +399,27 @@
         const submit = event.currentTarget.querySelector('button[type="submit"]');
         submit.disabled = true;
         try {
-          const result = view === "signup"
-            ? await cloudClient.auth.signUp({ email: authEmail, password, options: { data: { username: usernameInput.toLowerCase() } } })
-            : await cloudClient.auth.signInWithPassword({ email: authEmail, password });
+          if (view === "signup") {
+            const { error: signupError } = await cloudClient.functions.invoke("store-signup", {
+              body: { username: usernameInput.toLowerCase(), password },
+            });
+            if (signupError) {
+              let message = signupError.message || "Không thể tạo tài khoản.";
+              if (signupError.context instanceof Response) {
+                try {
+                  const details = await signupError.context.clone().json();
+                  message = details.error || message;
+                } catch (error) {
+                  console.error("Could not read signup error response:", error);
+                }
+              }
+              throw new Error(message);
+            }
+          }
+          const result = await cloudClient.auth.signInWithPassword({ email: authEmail, password });
           if (result.error) throw result.error;
           if (result.data.session) await loadCloudAccount(result.data.session.user);
-          else authStatus("Supabase vẫn đang yêu cầu xác nhận email. Tắt Confirm email trong Authentication → Providers → Email rồi đăng ký lại.");
+          else authStatus("Tạo tài khoản thành công nhưng chưa đăng nhập được. Vui lòng thử đăng nhập lại.");
         } catch (error) {
           authStatus(error.message || "Không thể xác thực tài khoản.");
         } finally {
