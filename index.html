@@ -268,7 +268,8 @@
       const userId = currentUser.id;
       const snapshot = structuredClone(data);
       cloudWriteQueue = cloudWriteQueue.then(async () => {
-        const { error } = await cloudClient.from(CLOUD_TABLE).upsert({ user_id: userId, payload: snapshot, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (currentUser?.id !== userId || cloudLoadedUserId !== userId) return;
+        const { error } = await cloudClient.functions.invoke("store-api", { body: { action: "save", payload: snapshot } });
         if (error) throw error;
       }).catch(error => {
         console.error("Không thể đồng bộ dữ liệu lên Supabase:", error);
@@ -302,11 +303,16 @@
     function cloudConfig() {
       try {
         const saved = JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || "null");
-        if (saved?.url && saved?.anonKey) return saved;
+        const normalizeUrl = value => {
+          const parsed = new URL(String(value).trim());
+          parsed.pathname = parsed.pathname.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+          return parsed.toString().replace(/\/+$/, "");
+        };
+        if (saved?.url && saved?.anonKey) return { ...saved, url: normalizeUrl(saved.url) };
         const deployConfig = window.SUPABASE_CONFIG;
         if (deployConfig?.url && deployConfig?.anonKey &&
           !/YOUR[-_ ]|REPLACE[-_ ]|placeholder/i.test(deployConfig.url + deployConfig.anonKey)) {
-          return { url: String(deployConfig.url).trim().replace(/\/+$/, ""), anonKey: String(deployConfig.anonKey).trim() };
+          return { url: normalizeUrl(deployConfig.url), anonKey: String(deployConfig.anonKey).trim() };
         }
         return null;
       }
@@ -337,9 +343,13 @@
         document.getElementById("cloud-config-form").addEventListener("submit", event => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          const url = String(form.get("url")).trim().replace(/\/+$/, "");
+          let url;
+          try {
+            const parsed = new URL(String(form.get("url")).trim());
+            parsed.pathname = parsed.pathname.replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+            url = parsed.toString().replace(/\/+$/, "");
+          } catch { authStatus("Địa chỉ Supabase URL chưa hợp lệ."); return; }
           const anonKey = String(form.get("anonKey")).trim();
-          try { new URL(url); } catch { authStatus("Địa chỉ Supabase URL chưa hợp lệ."); return; }
           if (!anonKey) { authStatus("Cần nhập anon/public key."); return; }
           localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url, anonKey }));
           initializeCloud();
@@ -386,7 +396,8 @@
       });
     }
     async function writeCloudSnapshot(userId, snapshot) {
-      const { error } = await cloudClient.from(CLOUD_TABLE).upsert({ user_id: userId, payload: snapshot, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (currentUser?.id !== userId) throw new Error("Tài khoản Supabase không khớp.");
+      const { error } = await cloudClient.functions.invoke("store-api", { body: { action: "save", payload: snapshot } });
       if (error) throw error;
     }
     async function loadCloudAccount(user) {
@@ -394,9 +405,9 @@
       loadingUserId = user.id;
       currentUser = user;
       try {
-        const { data: row, error } = await cloudClient.from(CLOUD_TABLE).select("payload").eq("user_id", user.id).maybeSingle();
+        const { data: row, error } = await cloudClient.functions.invoke("store-api", { body: { action: "load" } });
         if (error) throw error;
-        if (row) {
+        if (row?.payload) {
           data = validStoreData(row.payload);
         } else {
           const hasLocalData = Boolean(localStorage.getItem(STORE_KEY));

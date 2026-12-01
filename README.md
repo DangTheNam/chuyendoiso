@@ -6,10 +6,13 @@
 
 1. Tạo dự án Supabase và chạy `supabase-schema.sql` trong **SQL Editor**.
 2. Bật Email trong **Authentication → Providers**. Nếu bật xác nhận email, cấu hình Site URL và Redirect URLs cho domain Vercel.
-3. Điền **Project URL** và khóa **anon/public** từ **Project Settings → API** vào `supabase-config.js`, rồi commit/push lên GitHub để Vercel triển khai.
-4. Mở trang Vercel và đăng ký tài khoản. Nếu ứng dụng tìm thấy dữ liệu cũ trên trình duyệt, xác nhận khi được hỏi để tải dữ liệu lên cloud.
+3. Trong **Edge Functions → Create new edge function**, tạo function tên **store-api**, thay nội dung `index.ts` bằng mã trong `supabase/functions/store-api/index.ts`, giữ JWT verification bật rồi Deploy. Hoặc từ thư mục dự án, chạy `supabase functions deploy store-api`.
+4. Điền **Project URL** và khóa **anon/public** từ **Project Settings → API** vào `supabase-config.js`, rồi commit/push lên GitHub để Vercel triển khai.
+5. Mở trang Vercel và đăng ký tài khoản. Nếu ứng dụng tìm thấy dữ liệu cũ trên trình duyệt, xác nhận khi được hỏi để tải dữ liệu lên cloud.
 
-Chỉ dùng khóa anon/public trên trình duyệt; tuyệt đối không đưa `service_role` key vào ứng dụng.
+Trong màn hình Edge Function như ảnh, tên hàm cần nhập là `store-api`. Hàm này chỉ có hai hành động `load` và `save`, lấy danh tính từ JWT đăng nhập và dùng chính quyền RLS của người dùng.
+
+Chỉ dùng khóa anon/public trên trình duyệt; tuyệt đối không đưa `service_role` key vào ứng dụng hoặc Edge Function. Edge Function dùng JWT người dùng để xác thực và RLS để giới hạn dữ liệu.
 
 ## Dữ liệu
 
