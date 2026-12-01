@@ -143,6 +143,16 @@
     .field input, .field select { min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; outline: none; color: var(--ink); background: #fff; font-size: 12px; }
     .modal-foot { padding: 14px 21px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
     .toast { position: fixed; z-index: 20; bottom: 22px; right: 24px; background: #19253d; color: #fff; padding: 12px 16px; border-radius: 9px; box-shadow: 0 8px 24px #17233c40; font-size: 12px; animation: appear .2s ease; }
+    .auth-screen { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: radial-gradient(circle at 20% 20%, #e8ebff 0, transparent 35%), var(--canvas); }
+    .auth-card { width: min(460px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 28px; box-shadow: 0 18px 55px #25315b12; }
+    .auth-card h1 { font-size: 21px; margin: 0; }
+    .auth-card > p { color: var(--muted); line-height: 1.6; margin: 9px 0 20px; font-size: 13px; }
+    .auth-form { display: grid; gap: 13px; }
+    .auth-status { min-height: 18px; color: var(--red); font-size: 12px; line-height: 1.5; }
+    .auth-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 16px; }
+    .auth-links button { border: 0; background: none; padding: 0; color: var(--primary); font-size: 12px; }
+    .auth-hint { padding: 12px; background: #f7f8fc; border-radius: 8px; color: #68748b; font-size: 11px; line-height: 1.55; margin: 16px 0; }
+    .logout-button { white-space: nowrap; }
     @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
     .mobile-menu { display: none; }
     @media (max-width: 1050px) {
@@ -180,7 +190,8 @@
   </style>
 </head>
 <body>
-  <div class="app">
+  <div id="auth-root"></div>
+  <div class="app" id="app-shell" style="display:none">
     <aside class="sidebar">
       <div class="brand">
         <div class="brand-mark">S</div>
@@ -204,14 +215,18 @@
     <main class="main">
       <header class="topbar">
         <div class="crumb">Cửa hàng của bạn <b id="crumb-page">/ Tổng quan</b></div>
-        <div class="top-actions"><span class="today" id="today-label"></span><button class="icon-button" id="notice-button" title="Xem cảnh báo">♧<span class="notice-dot" id="notice-dot"></span></button></div>
+        <div class="top-actions"><span class="today" id="today-label"></span><button class="icon-button" id="notice-button" title="Xem cảnh báo">♧<span class="notice-dot" id="notice-dot"></span></button><button class="btn btn-secondary logout-button" id="logout-button">Đăng xuất</button></div>
       </header>
       <section class="content" id="app-content"></section>
     </main>
   </div>
   <div id="overlay-root"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script>
     const STORE_KEY = "so-hoa-ban-le-v2";
+    const CLOUD_CONFIG_KEY = "so-hoa-ban-le-supabase-config";
+    const CLOUD_TABLE = "store_data";
     localStorage.removeItem("so-hoa-ban-le-v1");
     const VND = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
     const today = new Date();
@@ -219,13 +234,24 @@
     const isoToday = localISODate(today);
     const ago = days => { const date = new Date(); date.setDate(date.getDate() - days); return localISODate(date); };
     const initialData = { products: [], customers: [], employees: [], invoices: [], stockLogs: [], purchases: [] };
+    let cloudClient = null;
+    let currentUser = null;
+    let cloudLoadedUserId = "";
+    let loadingUserId = "";
+    let cloudWriteQueue = Promise.resolve();
+    function validStoreData(value) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Dữ liệu cửa hàng trên cloud không hợp lệ.");
+      const store = { ...structuredClone(initialData), ...value };
+      for (const key of Object.keys(initialData)) {
+        if (!Array.isArray(store[key])) throw new Error(`Danh sách ${key} trong dữ liệu cloud không hợp lệ.`);
+      }
+      return store;
+    }
     function loadData() {
       try {
         const saved = localStorage.getItem(STORE_KEY);
         if (!saved) return structuredClone(initialData);
-        const parsed = JSON.parse(saved);
-        if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.invoices)) throw new Error("Dữ liệu lưu không hợp lệ");
-        return { ...structuredClone(initialData), ...parsed };
+        return validStoreData(JSON.parse(saved));
       } catch (error) {
         console.error("Không thể đọc dữ liệu cửa hàng:", error);
         return structuredClone(initialData);
@@ -235,7 +261,19 @@
     let currentPage = "dashboard";
     let searchQuery = "";
     let stockFilter = "all";
-    function persist() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    function persist() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(data));
+      if (!cloudClient || !currentUser || cloudLoadedUserId !== currentUser.id) return;
+      const userId = currentUser.id;
+      const snapshot = structuredClone(data);
+      cloudWriteQueue = cloudWriteQueue.then(async () => {
+        const { error } = await cloudClient.from(CLOUD_TABLE).upsert({ user_id: userId, payload: snapshot, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (error) throw error;
+      }).catch(error => {
+        console.error("Không thể đồng bộ dữ liệu lên Supabase:", error);
+        toast("Lưu trên máy được, nhưng chưa đồng bộ được lên cloud: " + error.message);
+      });
+    }
     function money(value) { return VND.format(Number(value) || 0); }
     function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char])); }
     function getProduct(id) { return data.products.find(product => product.id === id); }
@@ -255,6 +293,142 @@
       render();
     });
     document.getElementById("notice-button").addEventListener("click", () => { currentPage = "inventory"; document.querySelector('[data-page="inventory"]').click(); });
+    document.getElementById("logout-button").addEventListener("click", async () => {
+      if (!cloudClient) return;
+      const { error } = await cloudClient.auth.signOut();
+      if (error) toast("Không đăng xuất được: " + error.message);
+    });
+    function cloudConfig() {
+      try { return JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || "null"); }
+      catch (error) { console.error("Cấu hình Supabase bị lỗi:", error); return null; }
+    }
+    function authStatus(message, isError = true) {
+      const target = document.querySelector(".auth-status");
+      if (!target) return;
+      target.textContent = message;
+      target.style.color = isError ? "var(--red)" : "var(--green)";
+    }
+    function showAuthScreen(view = "login", message = "") {
+      document.getElementById("app-shell").style.display = "none";
+      const root = document.getElementById("auth-root");
+      const config = cloudConfig();
+      const isConfig = view === "config" || !config;
+      if (isConfig) {
+        root.innerHTML = `<main class="auth-screen"><section class="auth-card">
+          <div class="brand-mark" style="margin-bottom:18px">S</div><h1>Kết nối cửa hàng với Supabase</h1>
+          <p>Nhập địa chỉ dự án và khóa anon công khai. Thông tin này không phải khóa service_role.</p>
+          <div class="auth-hint">Trước tiên chạy <a href="./supabase-schema.sql" target="_blank" rel="noopener">supabase-schema.sql</a> trong Supabase → SQL Editor. Sau đó lấy Project URL và anon/public key ở Project Settings → API.</div>
+          <form id="cloud-config-form" class="auth-form">
+            <div class="field"><label>Supabase Project URL</label><input name="url" type="url" required placeholder="https://your-project.supabase.co" value="${escapeHTML(config?.url || "")}"></div>
+            <div class="field"><label>Supabase anon / publishable key</label><input name="anonKey" type="password" required autocomplete="off" placeholder="sb_publishable_... hoặc anon key" value="${escapeHTML(config?.anonKey || "")}"></div>
+            <div class="auth-status">${escapeHTML(message)}</div><button class="btn btn-primary" type="submit">Lưu cấu hình và tiếp tục</button>
+          </form>
+        </section></main>`;
+        document.getElementById("cloud-config-form").addEventListener("submit", event => {
+          event.preventDefault();
+          const form = new FormData(event.currentTarget);
+          const url = String(form.get("url")).trim().replace(/\/+$/, "");
+          const anonKey = String(form.get("anonKey")).trim();
+          try { new URL(url); } catch { authStatus("Địa chỉ Supabase URL chưa hợp lệ."); return; }
+          if (!anonKey) { authStatus("Cần nhập anon/public key."); return; }
+          localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify({ url, anonKey }));
+          initializeCloud();
+        });
+        return;
+      }
+      root.innerHTML = `<main class="auth-screen"><section class="auth-card">
+        <div class="brand-mark" style="margin-bottom:18px">S</div><h1>${view === "signup" ? "Tạo tài khoản cửa hàng" : "Đăng nhập cửa hàng"}</h1>
+        <p>Dữ liệu được lưu trên Supabase và chỉ tài khoản của bạn truy cập được.</p>
+        <form id="auth-form" class="auth-form">
+          <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
+          <div class="field"><label>Mật khẩu</label><input name="password" type="password" required minlength="6" autocomplete="${view === "signup" ? "new-password" : "current-password"}" placeholder="Ít nhất 6 ký tự"></div>
+          <div class="auth-status">${escapeHTML(message)}</div>
+          <button class="btn btn-primary" type="submit">${view === "signup" ? "Đăng ký" : "Đăng nhập"}</button>
+        </form>
+        <div class="auth-links"><button type="button" data-auth-view="${view === "signup" ? "login" : "signup"}">${view === "signup" ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký"}</button><button type="button" data-auth-view="config">Đổi cấu hình Supabase</button></div>
+      </section></main>`;
+      root.querySelector("[data-auth-view]").addEventListener("click", event => showAuthScreen(event.currentTarget.dataset.authView));
+      root.querySelectorAll("[data-auth-view]")[1].addEventListener("click", () => showAuthScreen("config"));
+      document.getElementById("auth-form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const email = String(form.get("email")).trim();
+        const password = String(form.get("password"));
+        const submit = event.currentTarget.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          const result = view === "signup"
+            ? await cloudClient.auth.signUp({ email, password })
+            : await cloudClient.auth.signInWithPassword({ email, password });
+          if (result.error) throw result.error;
+          if (result.data.session) await loadCloudAccount(result.data.session.user);
+          else authStatus("Đã gửi email xác nhận. Xác nhận email rồi quay lại đăng nhập.", false);
+        } catch (error) {
+          authStatus(error.message || "Không thể xác thực tài khoản.");
+        } finally {
+          if (document.body.contains(submit)) submit.disabled = false;
+        }
+      });
+    }
+    async function writeCloudSnapshot(userId, snapshot) {
+      const { error } = await cloudClient.from(CLOUD_TABLE).upsert({ user_id: userId, payload: snapshot, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw error;
+    }
+    async function loadCloudAccount(user) {
+      if (!user || cloudLoadedUserId === user.id || loadingUserId === user.id) return;
+      loadingUserId = user.id;
+      currentUser = user;
+      try {
+        const { data: row, error } = await cloudClient.from(CLOUD_TABLE).select("payload").eq("user_id", user.id).maybeSingle();
+        if (error) throw error;
+        if (row) {
+          data = validStoreData(row.payload);
+        } else {
+          const hasLocalData = Boolean(localStorage.getItem(STORE_KEY));
+          data = hasLocalData && confirm("Tìm thấy dữ liệu trên trình duyệt này. Tải dữ liệu đó lên tài khoản Supabase mới không?")
+            ? loadData() : structuredClone(initialData);
+          await writeCloudSnapshot(user.id, data);
+        }
+        cloudLoadedUserId = user.id;
+        localStorage.setItem(STORE_KEY, JSON.stringify(data));
+        document.getElementById("auth-root").innerHTML = "";
+        document.getElementById("app-shell").style.display = "flex";
+        const profileName = document.querySelector(".profile-name");
+        if (profileName) profileName.textContent = user.email || "Tài khoản cửa hàng";
+        render();
+      } catch (error) {
+        console.error("Không thể tải dữ liệu từ Supabase:", error);
+        currentUser = null;
+        cloudLoadedUserId = "";
+        showAuthScreen("login", "Không truy cập được dữ liệu cloud. Kiểm tra schema/RLS Supabase: " + error.message);
+      } finally {
+        loadingUserId = "";
+      }
+    }
+    async function initializeCloud() {
+      const config = cloudConfig();
+      if (!config) { showAuthScreen("config"); return; }
+      if (!window.supabase?.createClient) { showAuthScreen("config", "Không tải được Supabase SDK. Kiểm tra kết nối Internet rồi thử lại."); return; }
+      try {
+        cloudClient = window.supabase.createClient(config.url, config.anonKey);
+        cloudClient.auth.onAuthStateChange((event, session) => {
+          if (event === "SIGNED_OUT") {
+            currentUser = null; cloudLoadedUserId = ""; loadingUserId = "";
+            data = structuredClone(initialData); currentPage = "dashboard";
+            showAuthScreen("login");
+          } else if (session && cloudLoadedUserId !== session.user.id) {
+            setTimeout(() => loadCloudAccount(session.user), 0);
+          }
+        });
+        const { data: sessionData, error } = await cloudClient.auth.getSession();
+        if (error) throw error;
+        if (sessionData.session) await loadCloudAccount(sessionData.session.user);
+        else showAuthScreen("login");
+      } catch (error) {
+        console.error("Không thể kết nối Supabase:", error);
+        showAuthScreen("config", "Không kết nối được Supabase: " + error.message);
+      }
+    }
     function render() {
       document.getElementById("crumb-page").textContent = "/ " + pageNames[currentPage];
       document.getElementById("app-content").innerHTML = currentPage === "dashboard" ? (data.purchases.length ? renderPurchaseDashboard() : renderDashboard()) :
@@ -315,7 +489,7 @@
     function renderProducts() {
       const query = searchQuery.toLocaleLowerCase("vi");
       const products = data.products.filter(product => `${product.name} ${product.id} ${product.category}`.toLocaleLowerCase("vi").includes(query));
-      return `${pageHeader("Sản phẩm", "Quản lý danh mục và thông tin sản phẩm của cửa hàng.", "Thêm sản phẩm", "add-product")}
+      return `<div class="page-heading"><div><h1>Sản phẩm</h1><p class="subtitle">Quản lý danh mục, cập nhật từng mặt hàng hoặc tải danh sách sản phẩm CSV.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="import-products">↑ Tải sản phẩm</button><button class="btn btn-primary" data-action="add-product">＋ Thêm sản phẩm</button></div></div>
         <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, mã sản phẩm..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${products.length} sản phẩm</span></div></div>${productsTable(products)}<div class="table-footer">Tổng cộng ${data.products.length} sản phẩm trong danh mục</div></div>`;
     }
     function renderInventory() {
@@ -342,15 +516,26 @@
         <div class="stats">${statCard("Tổng hóa đơn", data.invoices.length, "▧", "#eef0ff", "Hóa đơn đã ghi nhận")}${statCard("Tổng doanh thu", money(revenue), "↗", "#e9f8f2", "Từ tất cả giao dịch")}${statCard("Hôm nay", money(revenueFor(isoToday)), "◷", "#fff4e7", "Doanh thu trong ngày")}${statCard("Số sản phẩm", data.invoices.reduce((sum, invoice) => sum + invoice.items.reduce((s, item) => s + item.qty, 0), 0), "▤", "#f0edff", "Tổng đơn vị đã bán")}</div>
         <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm mã hóa đơn, khách hàng..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${invoices.length} hóa đơn</span></div></div>${invoiceTable(invoices)}</div>`;
     }
+    function importedCustomerProfiles() {
+      const totals = new Map();
+      data.purchases.forEach(purchase => {
+        const id = String(purchase.customerId || "");
+        if (id) totals.set(id, (totals.get(id) || 0) + purchase.amount);
+      });
+      return [...totals].map(([id, spent]) => ({ id, name: `Khách hàng #${id}`, phone: "", email: "", joined: "", spent, importedSource: true }));
+    }
     function renderPeople(type) {
       const customers = type === "customers";
-      const list = data[type];
+      const importedCustomers = customers ? importedCustomerProfiles().filter(imported => !data.customers.some(person => String(person.id) === imported.id)) : [];
+      const list = customers ? [...data.customers, ...importedCustomers] : data.employees;
       const query = searchQuery.toLocaleLowerCase("vi");
-      const filtered = list.filter(person => `${person.name} ${person.id} ${person.phone}`.toLocaleLowerCase("vi").includes(query));
+      const filtered = list.filter(person => `${person.name} ${person.id} ${person.phone || ""}`.toLocaleLowerCase("vi").includes(query));
+      const visible = filtered.slice(0, 200);
       const title = customers ? "Khách hàng" : "Nhân viên";
-      return `${pageHeader(title, customers ? "Lưu trữ thông tin và chăm sóc khách hàng thân thiết." : "Quản lý thông tin và vai trò nhân sự cửa hàng.", customers ? "Thêm khách hàng" : "Thêm nhân viên", customers ? "add-customer" : "add-employee")}
-        <div class="stats">${statCard(customers ? "Tổng khách hàng" : "Tổng nhân viên", list.length, customers ? "♙" : "♧", "#eef0ff", customers ? "Hồ sơ khách hàng" : "Nhân sự cửa hàng")}${customers ? statCard("Tổng chi tiêu", money(list.reduce((sum, person) => sum + (person.spent || 0), 0)), "↗", "#e9f8f2", "Giá trị mua hàng tích lũy") : statCard("Đang làm việc", list.filter(person => person.status === "Đang làm việc").length, "✓", "#e9f8f2", "Nhân viên hoạt động")}${customers ? statCard("Hóa đơn", data.invoices.length, "▧", "#fff4e7", "Giao dịch đã tạo") : statCard("Vị trí", [...new Set(list.map(person => person.role))].length, "▤", "#fff4e7", "Vai trò trong cửa hàng")}</div>
-        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, số điện thoại..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${filtered.length} hồ sơ</span></div></div>${!filtered.length ? `<div class="empty">Không tìm thấy dữ liệu.</div>` : `<div class="table-scroll"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Số điện thoại</th>${customers ? "<th>Email</th><th>Ngày tham gia</th><th>Tổng chi tiêu</th>" : "<th>Vị trí</th><th>Trạng thái</th>"}<th>Thao tác</th></tr></thead><tbody>${filtered.map(person => `<tr><td><span class="badge badge-blue">${escapeHTML(person.id)}</span></td><td class="product-name">${escapeHTML(person.name)}</td><td>${escapeHTML(person.phone)}</td>${customers ? `<td>${escapeHTML(person.email || "—")}</td><td>${dateText(person.joined)}</td><td>${money(person.spent || 0)}</td>` : `<td>${escapeHTML(person.role)}</td><td><span class="badge badge-green">${escapeHTML(person.status)}</span></td>`}<td><button class="row-action" data-action="edit-${customers ? "customer" : "employee"}" data-id="${escapeHTML(person.id)}">Sửa</button><button class="row-action" data-action="delete-person" data-type="${type}" data-id="${escapeHTML(person.id)}">Xóa</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
+      const customerSpend = data.purchases.length ? data.purchases.reduce((sum, purchase) => sum + purchase.amount, 0) : list.reduce((sum, person) => sum + (person.spent || 0), 0);
+      return `${pageHeader(title, customers ? "Khách hàng đã nhập có thể chọn trực tiếp khi tạo hóa đơn." : "Quản lý thông tin và vai trò nhân sự cửa hàng.", customers ? "Thêm khách hàng" : "Thêm nhân viên", customers ? "add-customer" : "add-employee")}
+        <div class="stats">${statCard(customers ? "Tổng khách hàng" : "Tổng nhân viên", list.length, customers ? "♙" : "♧", "#eef0ff", customers ? "Hồ sơ và mã khách hàng đã nhập" : "Nhân sự cửa hàng")}${customers ? statCard(data.purchases.length ? "Tổng Amount (tệp)" : "Tổng chi tiêu", data.purchases.length ? amountText(customerSpend) : money(customerSpend), "↗", "#e9f8f2", data.purchases.length ? "Giữ nguyên đơn vị trong tệp" : "Giá trị mua hàng tích lũy") : statCard("Đang làm việc", list.filter(person => person.status === "Đang làm việc").length, "✓", "#e9f8f2", "Nhân viên hoạt động")}${customers ? statCard("Hóa đơn", data.invoices.length, "▧", "#fff4e7", "Giao dịch đã tạo") : statCard("Vị trí", [...new Set(list.map(person => person.role))].length, "▤", "#fff4e7", "Vai trò trong cửa hàng")}</div>
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, mã khách hàng..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${filtered.length} hồ sơ</span></div></div>${!visible.length ? `<div class="empty">Không tìm thấy dữ liệu.</div>` : `<div class="table-scroll"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Số điện thoại</th>${customers ? "<th>Email</th><th>Ngày tham gia</th><th>Tổng chi tiêu</th>" : "<th>Vị trí</th><th>Trạng thái</th>"}<th>Thao tác</th></tr></thead><tbody>${visible.map(person => `<tr><td><span class="badge badge-blue">${escapeHTML(person.id)}</span></td><td class="product-name">${escapeHTML(person.name)}</td><td>${escapeHTML(person.phone || "—")}</td>${customers ? `<td>${escapeHTML(person.email || "—")}</td><td>${person.joined ? dateText(person.joined) : "—"}</td><td>${person.importedSource ? amountText(person.spent) : money(person.spent || 0)}</td>` : `<td>${escapeHTML(person.role)}</td><td><span class="badge badge-green">${escapeHTML(person.status)}</span></td>`}<td>${person.importedSource ? `<span class="badge badge-blue">CSV</span>` : `<button class="row-action" data-action="edit-${customers ? "customer" : "employee"}" data-id="${escapeHTML(person.id)}">Sửa</button><button class="row-action" data-action="delete-person" data-type="${type}" data-id="${escapeHTML(person.id)}">Xóa</button>`}</td></tr>`).join("")}</tbody></table></div>`}${filtered.length > visible.length ? `<div class="table-footer">Đang hiển thị 200 hồ sơ đầu tiên. Dùng ô tìm kiếm để thu hẹp kết quả.</div>` : ""}</div>`;
     }
     function renderReports() {
       const counts = soldCounts();
@@ -358,7 +543,7 @@
       const slow = [...ranked].sort((a, b) => a.sold - b.sold).slice(0, 5);
       const revenue = data.invoices.reduce((sum, invoice) => sum + invoice.total, 0);
       const cost = data.invoices.reduce((sum, invoice) => sum + invoice.items.reduce((value, item) => value + (getProduct(item.productId)?.cost || 0) * item.qty, 0), 0);
-      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Dữ liệu hỗ trợ bạn hiểu rõ hoạt động kinh doanh.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
+      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Dữ liệu hỗ trợ bạn hiểu rõ hoạt động kinh doanh.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-secondary" data-action="export-excel">Xuất Excel</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
         <div class="report-cards"><div class="report-card"><div class="report-card-label">Tổng doanh thu</div><div class="report-card-value">${money(revenue)}</div><div class="report-card-sub">${data.invoices.length} hóa đơn đã ghi nhận</div></div><div class="report-card"><div class="report-card-label">Lợi nhuận gộp ước tính</div><div class="report-card-value">${money(revenue - cost)}</div><div class="report-card-sub">Doanh thu trừ giá vốn hàng bán</div></div><div class="report-card"><div class="report-card-label">Giá trị tồn kho</div><div class="report-card-value">${money(data.products.reduce((sum, item) => sum + item.cost * item.stock, 0))}</div><div class="report-card-sub">${lowStock().length} mặt hàng dưới mức tối thiểu</div></div></div>
         <div class="dashboard-grid"><div class="panel"><div class="panel-head"><div><div class="panel-title">Biểu đồ doanh thu</div><div class="panel-note">So sánh doanh thu 7 ngày gần nhất với tuần trước</div></div><div class="legend"><span>Tuần này</span><span class="legend-last">Tuần trước</span></div></div><div class="chart-wrap"><canvas id="revenue-chart"></canvas></div></div>
         <div class="panel"><div class="panel-head"><div><div class="panel-title">Tình trạng tồn kho</div><div class="panel-note">Tỷ lệ mặt hàng theo mức tồn</div></div></div>
@@ -440,7 +625,7 @@
       const genders = purchaseGroups("gender").sort((a, b) => b.amount - a.amount);
       const payments = purchaseGroups("paymentMethod").sort((a, b) => b.count - a.count);
       const bottomItems = [...itemsByCount].sort((a, b) => a.count - b.count).slice(0, 5);
-      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Tổng hợp ${summary.rows.toLocaleString("vi-VN")} lượt mua từ dữ liệu đã tải lên.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
+      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Tổng hợp ${summary.rows.toLocaleString("vi-VN")} lượt mua từ dữ liệu đã tải lên.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-secondary" data-action="export-excel">Xuất Excel</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
         <div class="report-cards"><div class="report-card"><div class="report-card-label">Tổng Amount</div><div class="report-card-value">${amountText(summary.amount)}</div><div class="report-card-sub">Đơn vị tiền theo dữ liệu nguồn</div></div><div class="report-card"><div class="report-card-label">Amount trung bình / lượt</div><div class="report-card-value">${amountText(summary.averageAmount)}</div><div class="report-card-sub">${summary.rows.toLocaleString("vi-VN")} lượt giao dịch</div></div><div class="report-card"><div class="report-card-label">Đánh giá sản phẩm TB</div><div class="report-card-value">${summary.averageRating.toFixed(2)} / 5</div><div class="report-card-sub">Điểm trung bình từ ItemRating</div></div></div>
         <div class="dashboard-grid">
           <div class="panel"><div class="panel-head"><div><div class="panel-title">Giá trị theo danh mục</div><div class="panel-note">Xếp theo tổng Amount · ${categories.length} danh mục</div></div></div><div class="rank-list">${purchaseBreakdown(categories)}</div></div>
@@ -510,7 +695,9 @@
     }
     function handleAction(action, id, type) {
       if (action === "import-data") showImportForm();
+      if (action === "import-products") showImportForm("products");
       if (action === "clear-data") clearAllData();
+      if (action === "export-excel") exportExcelReport();
       if (action === "add-product") showProductForm();
       if (action === "edit-product") showProductForm(getProduct(id));
       if (action === "delete-product") deleteProduct(id);
@@ -718,7 +905,7 @@
       });
       return normalized;
     }
-    function showImportForm() {
+    function showImportForm(defaultType = "") {
       const typeOptions = Object.entries(importTypes).map(([key, value]) => `<option value="${key}">${value.label}</option>`).join("");
       const body = `<div class="form-grid">
         <div class="field full"><label>Chọn tệp dữ liệu (.csv hoặc .json)</label><input type="file" name="file" accept=".csv,.json,text/csv,application/json" required></div>
@@ -756,6 +943,7 @@
         toast(`Đã tải ${records.length} ${importTypes[type].label.toLocaleLowerCase("vi")} từ CSV. Báo cáo đã cập nhật.`);
         return true;
       }, "Tải lên");
+      if (defaultType) document.querySelector('#overlay-root select[name="type"]').value = defaultType;
       const fileInput = document.querySelector('#overlay-root input[name="file"]');
       fileInput.addEventListener("change", async () => {
         const file = fileInput.files[0];
@@ -771,12 +959,53 @@
       });
     }
     function clearAllData() {
-      if (!confirm("Xóa toàn bộ sản phẩm, khách hàng, nhân viên, hóa đơn và lịch sử nhập kho trên trình duyệt này? Không thể hoàn tác.")) return;
+      if (!confirm("Xóa toàn bộ dữ liệu cửa hàng trên tài khoản cloud này? Không thể hoàn tác.")) return;
       data = structuredClone(initialData);
-      localStorage.removeItem(STORE_KEY);
       currentPage = "dashboard";
       document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.page === currentPage));
-      render(); toast("Đã xóa toàn bộ dữ liệu.");
+      persist(); render(); toast("Đã xóa toàn bộ dữ liệu trên cloud.");
+    }
+    function exportExcelReport() {
+      if (!window.XLSX?.utils) return toast("Không tải được thư viện Excel. Kiểm tra kết nối Internet rồi thử lại.");
+      try {
+        const workbook = window.XLSX.utils.book_new();
+        const addSheet = (name, rows) => {
+          const sheet = window.XLSX.utils.json_to_sheet(rows);
+          window.XLSX.utils.book_append_sheet(workbook, sheet, name);
+        };
+        if (data.purchases.length) {
+          const summary = purchaseSummary();
+          addSheet("Tong quan", [
+            { Chi_so: "So_giao_dich", Gia_tri: summary.rows },
+            { Chi_so: "So_khach_hang", Gia_tri: summary.customers },
+            { Chi_so: "Tong_Amount_don_vi_nguon", Gia_tri: summary.amount },
+            { Chi_so: "Amount_trung_binh", Gia_tri: summary.averageAmount },
+            { Chi_so: "Danh_gia_trung_binh", Gia_tri: summary.averageRating },
+            { Chi_so: "Giam_gia_trung_binh_phan_tram", Gia_tri: summary.averageDiscount },
+            { Chi_so: "Tuoi_trung_binh", Gia_tri: summary.averageAge },
+            { Chi_so: "So_lan_mua_truoc_trung_binh", Gia_tri: summary.averagePrevious }
+          ]);
+          addSheet("Danh muc", purchaseGroups("category").sort((a, b) => b.amount - a.amount).map(row => ({ Danh_muc: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
+          addSheet("San pham", purchaseGroups("itemPurchased").sort((a, b) => b.amount - a.amount).map(row => ({ San_pham: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
+          addSheet("Mua theo mua", purchaseGroups("season").sort((a, b) => b.amount - a.amount).map(row => ({ Mua: row.name, Luot_mua: row.count, Tong_Amount: row.amount })));
+          addSheet("Thanh toan", purchaseGroups("paymentMethod").sort((a, b) => b.amount - a.amount).map(row => ({ Phuong_thuc: row.name, Luot_mua: row.count, Tong_Amount: row.amount })));
+          addSheet("Gioi tinh", purchaseGroups("gender").map(row => ({ Gioi_tinh: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
+          addSheet("Du lieu goc", data.purchases.map(row => ({ CustomerID: row.customerId, Age: row.age, Gender: row.gender, Category: row.category, ItemPurchased: row.itemPurchased, Amount: row.amount, Season: row.season, PaymentMethod: row.paymentMethod, ItemRating: row.itemRating, DiscountApplied_percent: row.discountApplied, PreviousPurchases: row.previousPurchases })));
+        } else {
+          const revenue = data.invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+          const cost = data.invoices.reduce((sum, invoice) => sum + invoice.items.reduce((subtotal, item) => subtotal + (getProduct(item.productId)?.cost || 0) * item.qty, 0), 0);
+          addSheet("Tong quan", [{ Chi_so: "So_hoa_don", Gia_tri: data.invoices.length }, { Chi_so: "Tong_doanh_thu_VND", Gia_tri: revenue }, { Chi_so: "Loi_nhuan_gop_uoc_tinh_VND", Gia_tri: revenue - cost }, { Chi_so: "So_san_pham", Gia_tri: data.products.length }]);
+          addSheet("Hoa don", data.invoices.map(invoice => ({ Ma_hoa_don: invoice.id, Ngay: invoice.date, Khach_hang: invoice.customerName, Tong_tien_VND: invoice.total, Trang_thai: invoice.status })));
+          const lines = data.invoices.flatMap(invoice => invoice.items.map(item => ({ Ma_hoa_don: invoice.id, Ngay: invoice.date, Khach_hang: invoice.customerName, San_pham: item.name, So_luong: item.qty, Don_gia_VND: item.price, Thanh_tien_VND: item.qty * item.price })));
+          addSheet("Chi tiet ban hang", lines);
+          addSheet("Ton kho", data.products.map(product => ({ Ma_san_pham: product.id, San_pham: product.name, Danh_muc: product.category, Gia_nhap_VND: product.cost, Gia_ban_VND: product.price, So_luong_ton: product.stock, Muc_toi_thieu: product.minStock })));
+        }
+        window.XLSX.writeFile(workbook, `Bao_cao_doanh_thu_${isoToday}.xlsx`);
+        toast("Đã xuất báo cáo Excel.");
+      } catch (error) {
+        console.error("Không thể xuất báo cáo Excel:", error);
+        toast("Xuất Excel thất bại: " + error.message);
+      }
     }
     function field(label, name, value = "", type = "text", required = true, extra = "") {
       return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" value="${escapeHTML(value)}" ${required ? "required" : ""} ${extra}></div>`;
@@ -808,7 +1037,12 @@
     function showSaleForm() {
       if (!data.products.length) return toast("Hãy thêm sản phẩm trước khi tạo hóa đơn.");
       const options = data.products.map(product => `<option value="${escapeHTML(product.id)}" ${product.stock <= 0 ? "disabled" : ""}>${escapeHTML(product.name)} · ${money(product.price)} · tồn ${product.stock}</option>`).join("");
-      const customerOptions = `<option value="">Khách lẻ</option>` + data.customers.map(customer => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} · ${escapeHTML(customer.phone)}</option>`).join("");
+      const knownCustomerIds = new Set(data.customers.map(customer => String(customer.id)));
+      const importedCustomers = [...new Set(data.purchases.map(purchase => String(purchase.customerId)).filter(Boolean))]
+        .filter(id => !knownCustomerIds.has(id))
+        .map(id => `<option value="purchase:${encodeURIComponent(id)}">Khách hàng #${escapeHTML(id)} · dữ liệu đã tải lên</option>`)
+        .join("");
+      const customerOptions = `<option value="">Khách lẻ</option>` + data.customers.map(customer => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} · ${escapeHTML(customer.phone || "")}</option>`).join("") + importedCustomers;
       const body = `<div class="form-grid"><div class="field full"><label>Khách hàng</label><select name="customerId">${customerOptions}</select></div><div class="field full"><label>Sản phẩm</label><select name="productId" required>${options}</select></div>${field("Số lượng", "qty", 1, "number", true, "min=1 step=1")}<div class="field"><label>Ngày bán</label><input name="date" type="date" value="${isoToday}" required></div><div class="field full" id="sale-preview" style="padding:10px;border-radius:8px;background:#f7f8fc;color:#68748b;font-size:12px"></div></div>`;
       showModal("Tạo hóa đơn bán hàng", body, form => {
         const item = Object.fromEntries(form.entries()), product = getProduct(item.productId), qty = Number(item.qty);
@@ -816,7 +1050,8 @@
         if (qty > product.stock) { toast(`Tồn kho không đủ. Hiện chỉ còn ${product.stock} ${product.unit.toLowerCase()}.`); return false; }
         product.stock -= qty;
         const customer = data.customers.find(person => person.id === item.customerId);
-        const invoice = { id: idFor("HD", data.invoices), date: item.date, customerId: customer?.id || "", customerName: customer?.name || "Khách lẻ", items: [{ productId: product.id, name: product.name, qty, price: product.price }], total: product.price * qty, status: "Hoàn thành" };
+        const importedCustomerId = item.customerId.startsWith("purchase:") ? decodeURIComponent(item.customerId.slice("purchase:".length)) : "";
+        const invoice = { id: idFor("HD", data.invoices), date: item.date, customerId: customer?.id || importedCustomerId, customerName: customer?.name || (importedCustomerId ? `Khách hàng #${importedCustomerId}` : "Khách lẻ"), items: [{ productId: product.id, name: product.name, qty, price: product.price }], total: product.price * qty, status: "Hoàn thành" };
         data.invoices.unshift(invoice);
         if (customer) customer.spent = (customer.spent || 0) + invoice.total;
         persist(); render(); toast(`Đã tạo hóa đơn ${invoice.id}.`);
@@ -868,7 +1103,7 @@
     }
     window.addEventListener("resize", () => { if (currentPage === "dashboard" || currentPage === "reports") drawRevenueChart(); });
     window.addEventListener("storage", event => { if (event.key === STORE_KEY) { data = loadData(); render(); } });
-    render();
+    initializeCloud();
   </script>
 </body>
 </html>
