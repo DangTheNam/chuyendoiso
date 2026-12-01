@@ -24,5 +24,8 @@ Chỉ dùng khóa anon/public trên trình duyệt. `service_role` chỉ đượ
 - Báo cáo xuất workbook `.xlsx` gồm tổng quan, giao dịch, danh mục và sản phẩm.
 - CSV giao dịch có `CustomerID`, `Category`, `ItemPurchased`, `Amount` và các cột tùy chọn khác được nhận diện tự động.
 - CSV Retail/Warehouse có `YEAR`, `MONTH`, `ITEM CODE`, `ITEM DESCRIPTION`, `RETAIL SALES`, `RETAIL TRANSFERS`, `WAREHOUSE SALES` được tự nhận dạng; báo cáo số lượng theo kỳ/sản phẩm/nhà cung cấp. Tệp này không có giá bán hay tồn cuối kỳ nên không thể tính doanh thu tiền hoặc tồn kho hiện tại.
+- Báo cáo hợp nhất hóa đơn, dữ liệu giao dịch mua và Retail/Warehouse: doanh thu/lợi nhuận gộp theo tháng, xếp hạng mặt hàng, xu hướng mua và xuất Excel nhiều trang. Dự báo số lượng bán dùng trung bình trọng số 3 tháng gần nhất và chỉ bật khi có hóa đơn trong đủ 3 tháng liền kề; đây là ước tính tham khảo, không phải mô hình machine-learning.
+- CSV hóa đơn hỗ trợ `date`, `productId` hoặc `productName`, `qty`, `price` và tùy chọn `unitCost`/`cost`. Hóa đơn thiếu ngày không được gán ngày hiện tại để tránh làm sai xu hướng. Giá vốn được chụp tại thời điểm tạo hóa đơn; hóa đơn cũ chỉ dùng giá vốn hiện tại làm ước tính, còn thiếu giá vốn sẽ không bị tính thành 0.
+- Tệp giao dịch mua không có ngày chỉ dùng cho xu hướng danh mục/mùa hàng, không dùng để tính doanh thu theo tháng hoặc dự báo. Dữ liệu Retail/Warehouse chỉ dùng để xếp hạng số lượng lịch sử, không dùng làm doanh thu tiền hay dự báo hiện tại.
 
 Dữ liệu trong workbook được tạo ngay trên trình duyệt; báo cáo chỉ chứa các đơn vị tiền có trong tệp nguồn nếu tệp không khai báo tiền tệ.
