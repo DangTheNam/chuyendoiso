@@ -360,7 +360,7 @@
         <div class="brand-mark" style="margin-bottom:18px">S</div><h1>${view === "signup" ? "Tạo tài khoản cửa hàng" : "Đăng nhập cửa hàng"}</h1>
         <p>Dữ liệu được lưu trên Supabase và chỉ tài khoản của bạn truy cập được.</p>
         <form id="auth-form" class="auth-form">
-          <div class="field"><label>Email</label><input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></div>
+          <div class="field"><label>Tên đăng nhập</label><input name="username" type="text" required autocomplete="username" placeholder="Ví dụ: nguyenvana" minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9._-]{1,30}[A-Za-z0-9]" title="Dùng 3–32 ký tự gồm chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang."></div>
           <div class="field"><label>Mật khẩu</label><input name="password" type="password" required minlength="6" autocomplete="${view === "signup" ? "new-password" : "current-password"}" placeholder="Ít nhất 6 ký tự"></div>
           ${view === "signup" ? `<div class="field"><label>Nhập lại mật khẩu</label><input name="confirmPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Nhập lại mật khẩu"></div>` : ""}
           <div class="auth-status">${escapeHTML(message)}</div>
@@ -373,8 +373,25 @@
       document.getElementById("auth-form").addEventListener("submit", async event => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        const email = String(form.get("email")).trim();
+        const usernameInput = String(form.get("username")).trim();
         const password = String(form.get("password"));
+        let authEmail;
+        if (usernameInput.includes("@")) {
+          if (view === "signup") {
+            authStatus("Tên đăng nhập không được chứa ký tự @.");
+            return;
+          }
+          authEmail = usernameInput.toLowerCase();
+        } else {
+          const username = usernameInput.toLowerCase();
+          if (!/^[a-z0-9][a-z0-9._-]{1,30}[a-z0-9]$/.test(username)) {
+            authStatus("Tên đăng nhập cần 3–32 ký tự, bắt đầu và kết thúc bằng chữ hoặc số.");
+            return;
+          }
+          const projectHost = new URL(cloudConfig().url).hostname;
+          const projectRef = projectHost.split(".")[0];
+          authEmail = `${username}@${projectRef}.user.invalid`;
+        }
         if (view === "signup" && password !== String(form.get("confirmPassword"))) {
           authStatus("Mật khẩu nhập lại không khớp.");
           return;
@@ -383,11 +400,11 @@
         submit.disabled = true;
         try {
           const result = view === "signup"
-            ? await cloudClient.auth.signUp({ email, password })
-            : await cloudClient.auth.signInWithPassword({ email, password });
+            ? await cloudClient.auth.signUp({ email: authEmail, password, options: { data: { username: usernameInput.toLowerCase() } } })
+            : await cloudClient.auth.signInWithPassword({ email: authEmail, password });
           if (result.error) throw result.error;
           if (result.data.session) await loadCloudAccount(result.data.session.user);
-          else authStatus("Đã gửi email xác nhận. Xác nhận email rồi quay lại đăng nhập.", false);
+          else authStatus("Supabase vẫn đang yêu cầu xác nhận email. Tắt Confirm email trong Authentication → Providers → Email rồi đăng ký lại.");
         } catch (error) {
           authStatus(error.message || "Không thể xác thực tài khoản.");
         } finally {
@@ -420,7 +437,7 @@
         document.getElementById("auth-root").innerHTML = "";
         document.getElementById("app-shell").style.display = "flex";
         const profileName = document.querySelector(".profile-name");
-        if (profileName) profileName.textContent = user.email || "Tài khoản cửa hàng";
+        if (profileName) profileName.textContent = user.user_metadata?.username || user.email || "Tài khoản cửa hàng";
         render();
       } catch (error) {
         console.error("Không thể tải dữ liệu từ Supabase:", error);
