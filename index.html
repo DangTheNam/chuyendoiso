@@ -200,8 +200,7 @@
       <div class="nav-label">TỔNG QUAN</div>
       <nav class="nav" id="navigation">
         <button class="active" data-page="dashboard"><span class="nav-icon">▦</span><span class="nav-text">Tổng quan</span></button>
-        <button data-page="products"><span class="nav-icon">▤</span><span class="nav-text">Sản phẩm</span></button>
-        <button data-page="inventory"><span class="nav-icon">▣</span><span class="nav-text">Kho hàng</span></button>
+        <button data-page="products"><span class="nav-icon">▤</span><span class="nav-text">Sản phẩm & kho</span></button>
         <button data-page="sales"><span class="nav-icon">▧</span><span class="nav-text">Bán hàng</span></button>
         <button data-page="customers"><span class="nav-icon">♙</span><span class="nav-text">Khách hàng</span></button>
         <button data-page="employees"><span class="nav-icon">♧</span><span class="nav-text">Nhân viên</span></button>
@@ -261,7 +260,6 @@
     let data = loadData();
     let currentPage = "dashboard";
     let searchQuery = "";
-    let stockFilter = "all";
     let productPage = 0;
     function persist() {
       localStorage.setItem(STORE_KEY, JSON.stringify(data));
@@ -285,7 +283,7 @@
       const max = list.reduce((value, item) => Math.max(value, Number((String(item.id || "").match(/\d+/) || [0])[0])), 0);
       return prefix + String(max + 1).padStart(3, "0");
     }
-    const pageNames = { dashboard: "Tổng quan", products: "Sản phẩm", inventory: "Kho hàng", sales: "Bán hàng", customers: "Khách hàng", employees: "Nhân viên", reports: "Báo cáo" };
+    const pageNames = { dashboard: "Tổng quan", products: "Sản phẩm & kho", inventory: "Sản phẩm & kho", sales: "Bán hàng", customers: "Khách hàng", employees: "Nhân viên", reports: "Báo cáo" };
     document.getElementById("today-label").textContent = today.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     document.getElementById("navigation").addEventListener("click", event => {
       const button = event.target.closest("button[data-page]");
@@ -296,7 +294,7 @@
       document.querySelectorAll(".nav button").forEach(item => item.classList.toggle("active", item === button));
       render();
     });
-    document.getElementById("notice-button").addEventListener("click", () => { currentPage = "inventory"; document.querySelector('[data-page="inventory"]').click(); });
+    document.getElementById("notice-button").addEventListener("click", () => { currentPage = "products"; document.querySelector('[data-page="products"]').click(); });
     document.getElementById("logout-button").addEventListener("click", async () => {
       if (!cloudClient) return;
       const { error } = await cloudClient.auth.signOut();
@@ -493,7 +491,7 @@
       document.getElementById("crumb-page").textContent = "/ " + pageNames[currentPage];
       document.getElementById("app-content").innerHTML = currentPage === "dashboard" ? (data.invoices.length ? renderDashboard() : data.warehouseSales.length ? renderWarehouseDashboard() : data.purchases.length ? renderPurchaseDashboard() : renderDashboard()) :
         currentPage === "products" ? renderProducts() :
-        currentPage === "inventory" ? renderInventory() :
+        currentPage === "inventory" ? renderProducts() :
         currentPage === "sales" ? renderSales() :
         currentPage === "customers" ? renderPeople("customers") :
         currentPage === "employees" ? renderPeople("employees") : renderReports();
@@ -527,7 +525,7 @@
         </div>
         <div class="dashboard-grid">
           <div class="panel"><div class="panel-head"><div><div class="panel-title">Doanh thu bán hàng</div><div class="panel-note">Theo dõi doanh thu trong 7 ngày gần nhất</div></div><div class="legend"><span>Tuần này</span><span class="legend-last">Trước đó</span></div></div><div class="chart-wrap"><canvas id="revenue-chart"></canvas></div></div>
-          <div class="panel"><div class="panel-head"><div><div class="panel-title">Cảnh báo tồn kho</div><div class="panel-note">${lowStock().length} mặt hàng cần chú ý</div></div><button class="panel-link" data-page-link="inventory">Xem kho →</button></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Cảnh báo tồn kho</div><div class="panel-note">${lowStock().length} mặt hàng cần chú ý</div></div><button class="panel-link" data-page-link="products">Xem kho →</button></div>
             <div class="alert-list">${lowStock().length ? lowStock().slice(0, 4).map(product => `<div class="alert-row"><div class="alert-symbol">⚠</div><div class="alert-info"><div class="alert-name">${escapeHTML(product.name)}</div><div class="alert-meta">Tối thiểu ${product.minStock} ${escapeHTML(product.unit.toLowerCase())}</div></div><div class="alert-qty">Còn ${product.stock}</div></div>`).join("") : `<div class="empty">Tồn kho đang ổn định.</div>`}</div>
           </div>
         </div>
@@ -560,17 +558,10 @@
       const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
       productPage = Math.min(productPage, pageCount - 1);
       const products = filtered.slice(productPage * pageSize, (productPage + 1) * pageSize);
-      return `<div class="page-heading"><div><h1>Sản phẩm</h1><p class="subtitle">Quản lý danh mục, cập nhật từng mặt hàng hoặc tải danh sách CSV.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="import-products">↑ Tải sản phẩm</button><button class="btn btn-primary" data-action="add-product">＋ Thêm sản phẩm</button></div></div>
+      return `<div class="page-heading"><div><h1>Sản phẩm & kho hàng</h1><p class="subtitle">Quản lý danh mục, giá bán, nhập hàng và tồn kho tại cùng một nơi.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-secondary" data-action="stock-in">＋ Nhập hàng</button><button class="btn btn-secondary" data-action="import-products">↑ Tải sản phẩm</button><button class="btn btn-primary" data-action="add-product">＋ Thêm sản phẩm</button></div></div>
+        <div class="stats">${statCard("Sản phẩm đã cấu hình", data.products.length, "▤", "#eef0ff", "Có giá bán và số lượng tồn")}${statCard("Tổng số lượng tồn", data.products.reduce((sum, product) => sum + (Number(product.stock) || 0), 0), "▣", "#e9f8f2", "Đơn vị sản phẩm trong kho")}${statCard("Sắp hết hàng", lowStock().length, "⚠", "#fff4e7", "Bằng hoặc dưới mức tối thiểu")}${statCard("Giá trị tồn kho", money(data.products.reduce((sum, product) => sum + (Number(product.cost) || 0) * (Number(product.stock) || 0), 0)), "₫", "#f0edff", "Tạm tính theo giá nhập")}</div>
         ${data.warehouseSales.length ? `<div class="panel" style="margin-bottom:18px;color:#68748b;font-size:12px;line-height:1.6">Đã nhập ${data.warehouseSales.length.toLocaleString("vi-VN")} mã hàng lịch sử từ tệp Retail/Warehouse Sales. Tệp này không có giá bán hoặc tồn kho hiện tại; các số liệu lịch sử được xem trong Báo cáo và không tự tạo tồn kho để tránh sai lệch.</div>` : ""}
-        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, mã sản phẩm..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${filtered.length} sản phẩm</span></div></div>${productsTable(products)}<div class="table-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>Đang xem ${filtered.length ? productPage * pageSize + 1 : 0}–${Math.min((productPage + 1) * pageSize, filtered.length)} / ${filtered.length} · ${data.products.length} sản phẩm có giá/tồn đã cấu hình</span>${pageCount > 1 ? `<span><button class="btn btn-secondary" data-product-page="${Math.max(0, productPage - 1)}" ${productPage === 0 ? "disabled" : ""}>‹ Trước</button> <span>${productPage + 1} / ${pageCount}</span> <button class="btn btn-secondary" data-product-page="${Math.min(pageCount - 1, productPage + 1)}" ${productPage >= pageCount - 1 ? "disabled" : ""}>Tiếp ›</button></span>` : ""}</div></div>`;
-    }
-    function renderInventory() {
-      const query = searchQuery.toLocaleLowerCase("vi");
-      let products = data.products.filter(product => `${product.name} ${product.id} ${product.category}`.toLocaleLowerCase("vi").includes(query));
-      if (stockFilter === "low") products = products.filter(product => product.stock <= product.minStock);
-      return `${pageHeader("Quản lý kho hàng", "Theo dõi tồn kho và ghi nhận các lần nhập hàng.", "Nhập hàng", "stock-in")}
-        <div class="stats">${statCard("Tổng mặt hàng", data.products.length, "▤", "#eef0ff", "Mặt hàng đang quản lý")}${statCard("Tổng số lượng tồn", data.products.reduce((sum, product) => sum + product.stock, 0), "▣", "#e9f8f2", "Đơn vị sản phẩm trong kho")}${statCard("Sắp hết hàng", lowStock().length, "⚠", "#fff4e7", "Bằng hoặc dưới mức tối thiểu")}${statCard("Giá trị tồn kho", money(data.products.reduce((sum, product) => sum + product.cost * product.stock, 0)), "₫", "#f0edff", "Tạm tính theo giá nhập")}</div>
-        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm sản phẩm..." value="${escapeHTML(searchQuery)}"><select class="filter-select" id="stock-filter"><option value="all" ${stockFilter === "all" ? "selected" : ""}>Tất cả tồn kho</option><option value="low" ${stockFilter === "low" ? "selected" : ""}>Sắp hết hàng</option></select></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${products.length} mặt hàng</span></div></div>${productsTable(products)}</div>
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, mã sản phẩm..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${filtered.length} mặt hàng</span></div></div>${productsTable(products)}<div class="table-footer" style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span>Đang xem ${filtered.length ? productPage * pageSize + 1 : 0}–${Math.min((productPage + 1) * pageSize, filtered.length)} / ${filtered.length} · ${data.products.length} sản phẩm có giá/tồn đã cấu hình</span>${pageCount > 1 ? `<span><button class="btn btn-secondary" data-product-page="${Math.max(0, productPage - 1)}" ${productPage === 0 ? "disabled" : ""}>‹ Trước</button> <span>${productPage + 1} / ${pageCount}</span> <button class="btn btn-secondary" data-product-page="${Math.min(pageCount - 1, productPage + 1)}" ${productPage >= pageCount - 1 ? "disabled" : ""}>Tiếp ›</button></span>` : ""}</div></div>
         <div class="panel table-panel" style="margin-top:18px"><div class="table-toolbar"><div><div class="panel-title">Lịch sử nhập hàng</div><div class="panel-note">Những lần nhập kho gần đây</div></div></div>${stockTable()}</div>`;
     }
     function stockTable() {
@@ -908,8 +899,6 @@
       document.querySelectorAll("[data-page-link]").forEach(button => button.addEventListener("click", () => document.querySelector(`[data-page="${button.dataset.pageLink}"]`).click()));
       const search = document.querySelector("[data-search]");
       if (search) search.addEventListener("input", event => { const position = event.target.selectionStart; searchQuery = event.target.value; if (currentPage === "products") productPage = 0; render(); const next = document.querySelector("[data-search]"); next.focus(); next.setSelectionRange(position, position); });
-      const filter = document.getElementById("stock-filter");
-      if (filter) filter.addEventListener("change", event => { stockFilter = event.target.value; render(); });
       document.querySelectorAll("[data-product-page]").forEach(button => button.addEventListener("click", () => { productPage = Number(button.dataset.productPage); render(); }));
       document.querySelectorAll("[data-action='view-invoice']").forEach(button => button.addEventListener("click", () => showInvoice(button.dataset.id)));
     }
@@ -1280,61 +1269,78 @@
       if (!window.XLSX?.utils) return toast("Không tải được thư viện Excel. Kiểm tra kết nối Internet rồi thử lại.");
       try {
         const workbook = window.XLSX.utils.book_new();
-        const addSheet = (name, rows) => {
-          const sheet = window.XLSX.utils.json_to_sheet(rows);
-          window.XLSX.utils.book_append_sheet(workbook, sheet, name);
-        };
         const analytics = salesAnalytics();
-        const hasData = data.invoices.length || data.products.length || data.purchases.length || data.warehouseSales.length;
-        if (data.invoices.length || data.products.length) {
-          addSheet("Tong quan ban hang", [
-            { Chi_so: "So_hoa_don_co_ngay", Gia_tri: analytics.invoiceCount },
-            { Chi_so: "Tong_doanh_thu_co_ngay_VND", Gia_tri: analytics.totalRevenue },
-            { Chi_so: "Loi_nhuan_gop_tinh_duoc_VND", Gia_tri: analytics.knownCostRevenue ? analytics.grossProfit : "Chua du gia von" },
-            { Chi_so: "Doanh_thu_co_gia_von_phan_tram", Gia_tri: Math.round(analytics.costCoverage * 100) },
-            { Chi_so: "So_san_pham_trong_danh_muc", Gia_tri: data.products.length }
-          ]);
-          addSheet("Doanh thu thang", analytics.months.map(row => ({ Thang: row.month, Doanh_thu_VND: row.revenue, Loi_nhuan_gop_tinh_duoc_VND: row.costRevenue ? row.costRevenue - row.cost : "", Doanh_thu_co_gia_von_VND: row.costRevenue, Hoa_don: row.invoices })));
-          addSheet("Hieu qua san pham", analytics.products.sort((a, b) => b.qty - a.qty).map(row => ({ San_pham: row.name, Ma_san_pham: row.id, So_luong_ban: row.qty, Doanh_thu_VND: row.revenue, Loi_nhuan_gop_tinh_duoc_VND: row.costRevenue ? row.costRevenue - row.cost : "", Doanh_thu_co_gia_von_VND: row.costRevenue })));
-          addSheet("Du bao san pham", analytics.forecastReady ? analytics.forecastProducts.map(row => ({ Thang_du_bao: analytics.forecastMonth, San_pham: row.name, So_luong_du_bao: row.forecastQty, Xu_huong_3_thang: row.trendQty })) : [{ Trang_thai: "Chua du du lieu", Yeu_cau: `Can hoa don trong 3 thang lien tiep: ${analytics.requiredMonths.join(", ")}` }]);
-          addSheet("Hoa don", data.invoices.map(invoice => ({ Ma_hoa_don: invoice.id, Ngay: invoice.date || "", Khach_hang: invoice.customerName, Tong_tien_VND: invoice.total, Trang_thai: invoice.status })));
-          const lines = data.invoices.flatMap(invoice => invoice.items.map(item => ({ Ma_hoa_don: invoice.id, Ngay: invoice.date || "", Khach_hang: invoice.customerName, San_pham: item.name, So_luong: item.qty, Don_gia_VND: item.price, Gia_von_don_vi_VND: item.unitCost ?? "", Thanh_tien_VND: item.qty * item.price })));
-          addSheet("Chi tiet ban hang", lines);
-          addSheet("Ton kho", data.products.map(product => ({ Ma_san_pham: product.id, San_pham: product.name, Danh_muc: product.category, Gia_nhap_VND: product.cost, Gia_ban_VND: product.price, So_luong_ton: product.stock, Muc_toi_thieu: product.minStock })));
-        }
+        const summaryRows = [];
         if (data.purchases.length) {
           const summary = purchaseSummary();
-          addSheet("Tong quan", [
-            { Chi_so: "So_giao_dich", Gia_tri: summary.rows },
-            { Chi_so: "So_khach_hang", Gia_tri: summary.customers },
-            { Chi_so: "Tong_Amount_don_vi_nguon", Gia_tri: summary.amount },
-            { Chi_so: "Amount_trung_binh", Gia_tri: summary.averageAmount },
-            { Chi_so: "Danh_gia_trung_binh", Gia_tri: summary.averageRating },
-            { Chi_so: "Giam_gia_trung_binh_phan_tram", Gia_tri: summary.averageDiscount },
-            { Chi_so: "Tuoi_trung_binh", Gia_tri: summary.averageAge },
-            { Chi_so: "So_lan_mua_truoc_trung_binh", Gia_tri: summary.averagePrevious }
-          ]);
-          addSheet("Danh muc", purchaseGroups("category").sort((a, b) => b.amount - a.amount).map(row => ({ Danh_muc: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
-          addSheet("San pham", purchaseGroups("itemPurchased").sort((a, b) => b.amount - a.amount).map(row => ({ San_pham: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
-          addSheet("Mua theo mua", purchaseGroups("season").sort((a, b) => b.amount - a.amount).map(row => ({ Mua: row.name, Luot_mua: row.count, Tong_Amount: row.amount })));
-          addSheet("Thanh toan", purchaseGroups("paymentMethod").sort((a, b) => b.amount - a.amount).map(row => ({ Phuong_thuc: row.name, Luot_mua: row.count, Tong_Amount: row.amount })));
-          addSheet("Gioi tinh", purchaseGroups("gender").map(row => ({ Gioi_tinh: row.name, Luot_mua: row.count, Tong_Amount: row.amount, Amount_trung_binh: row.average })));
-          addSheet("Du lieu goc", data.purchases.map(row => ({ CustomerID: row.customerId, Age: row.age, Gender: row.gender, Category: row.category, ItemPurchased: row.itemPurchased, Amount: row.amount, Season: row.season, PaymentMethod: row.paymentMethod, ItemRating: row.itemRating, DiscountApplied_percent: row.discountApplied, PreviousPurchases: row.previousPurchases })));
+          summaryRows.push(
+            ["So_giao_dich", summary.rows],
+            ["So_khach_hang", summary.customers],
+            ["Tong_Amount_don_vi_nguon", summary.amount],
+            ["Amount_trung_binh", summary.averageAmount],
+            ["Danh_gia_trung_binh", summary.averageRating],
+            ["Giam_gia_trung_binh_phan_tram", summary.averageDiscount],
+            ["Tuoi_trung_binh", summary.averageAge],
+            ["So_lan_mua_truoc_trung_binh", summary.averagePrevious]
+          );
         }
-        if (data.warehouseSales.length) {
-          addSheet("Tong quan kho", [
-            { Chi_so: "So_dong_nguon", Gia_tri: data.warehouseMonths.reduce((sum, row) => sum + row[4], 0) },
-            { Chi_so: "So_ma_hang", Gia_tri: data.warehouseSales.length },
-            { Chi_so: "Tong_RETAIL_SALES_don_vi_nguon", Gia_tri: warehouseTotal(4) },
-            { Chi_so: "Tong_RETAIL_TRANSFERS_don_vi_nguon", Gia_tri: warehouseTotal(5) },
-            { Chi_so: "Tong_WAREHOUSE_SALES_don_vi_nguon", Gia_tri: warehouseTotal(6) }
-          ]);
-          addSheet("Theo thang kho", data.warehouseMonths.map(row => ({ YEAR_MONTH: row[0], RETAIL_SALES: row[1], RETAIL_TRANSFERS: row[2], WAREHOUSE_SALES: row[3], SOURCE_ROWS: row[4] })));
-          addSheet("San pham kho", data.warehouseSales.map(row => ({ ITEM_CODE: row[0], ITEM_DESCRIPTION: row[1], ITEM_TYPE: row[2], SUPPLIER: row[3], RETAIL_SALES: row[4], RETAIL_TRANSFERS: row[5], WAREHOUSE_SALES: row[6] })));
-          addSheet("Nha cung cap", data.warehouseSuppliers.map(row => ({ SUPPLIER: row[0], RETAIL_SALES: row[1], RETAIL_TRANSFERS: row[2], WAREHOUSE_SALES: row[3], SOURCE_ROWS: row[4] })));
-          addSheet("Loai hang", data.warehouseTypes.map(row => ({ ITEM_TYPE: row[0], RETAIL_SALES: row[1], RETAIL_TRANSFERS: row[2], WAREHOUSE_SALES: row[3], SOURCE_ROWS: row[4] })));
+        if (data.invoices.length) {
+          summaryRows.push(
+            ["So_hoa_don_co_ngay", analytics.invoiceCount],
+            ["Tong_doanh_thu_hoa_don_VND", analytics.totalRevenue],
+            ["Loi_nhuan_gop_tinh_duoc_VND", analytics.knownCostRevenue ? analytics.grossProfit : "Chua du gia von"],
+            ["Doanh_thu_co_gia_von_phan_tram", Math.round(analytics.costCoverage * 100)]
+          );
         }
-        if (!hasData) addSheet("Tong quan", [{ Trang_thai: "Chua co du lieu" }]);
+        if (data.products.length) summaryRows.push(["So_san_pham_co_gia_ton", data.products.length]);
+        if (!summaryRows.length) summaryRows.push(["Trang_thai", "Chua co du lieu tong hop"]);
+
+        const productRows = new Map();
+        const addProduct = (name, category) => {
+          const label = String(name || "").trim();
+          if (!label) return;
+          const key = label.toLocaleLowerCase("vi");
+          if (!productRows.has(key)) productRows.set(key, { name: label, categories: new Set() });
+          if (category) productRows.get(key).categories.add(String(category).trim());
+        };
+        data.products.forEach(product => addProduct(product.name, product.category));
+        data.purchases.forEach(purchase => addProduct(purchase.itemPurchased, purchase.category));
+        analytics.products.forEach(product => addProduct(product.name, data.products.find(item => String(item.id) === String(product.id))?.category));
+        data.warehouseSales.forEach(row => addProduct(row[1], row[2]));
+        const products = [...productRows.values()].sort((a, b) => a.name.localeCompare(b.name, "vi"));
+        const monthlyRows = analytics.months.map(row => {
+          const coverage = row.revenue > 0 ? row.costRevenue / row.revenue : 0;
+          const profitPercent = row.revenue > 0 && coverage >= 0.999 ? (row.costRevenue - row.cost) / row.costRevenue : null;
+          return [`${row.month}: ${money(row.revenue)}`, profitPercent === null ? `Chua du gia von (${Math.round(coverage * 100)}%)` : profitPercent];
+        });
+        if (!monthlyRows.length) {
+          const reason = data.purchases.length ? "Tep mua hang khong co ngay giao dich" : data.warehouseSales.length ? "Tep kho chi co so luong, khong co doanh thu tien" : "Chua co hoa don co ngay";
+          monthlyRows.push([reason, "Chua du du lieu gia von"]);
+        }
+        const rowCount = Math.max(summaryRows.length, products.length, monthlyRows.length);
+        const rows = [["Chi_so", "Gia_tri", "Sản Phẩm", "Doanh thu theo tháng", "Lợi nhuận %", "Thuộc danh mục"]];
+        for (let index = 0; index < rowCount; index++) {
+          const product = products[index];
+          const month = monthlyRows[index];
+          rows.push([
+            summaryRows[index]?.[0] ?? "",
+            summaryRows[index]?.[1] ?? "",
+            product?.name ?? "",
+            month?.[0] ?? "",
+            month?.[1] ?? "",
+            product ? [...product.categories].join(", ") : ""
+          ]);
+        }
+        const sheet = window.XLSX.utils.aoa_to_sheet(rows);
+        sheet["!cols"] = [{ wch: 36 }, { wch: 20 }, { wch: 44 }, { wch: 36 }, { wch: 28 }, { wch: 28 }];
+        sheet["!autofilter"] = { ref: `A1:F${rows.length}` };
+        monthlyRows.forEach((row, index) => {
+          if (typeof row[1] === "number") {
+            const cell = window.XLSX.utils.encode_cell({ r: index + 1, c: 4 });
+            if (sheet[cell]) sheet[cell].z = "0.00%";
+          }
+        });
+        window.XLSX.utils.book_append_sheet(workbook, sheet, "Bao cao");
         window.XLSX.writeFile(workbook, `Bao_cao_doanh_thu_${isoToday}.xlsx`);
         toast("Đã xuất báo cáo Excel.");
       } catch (error) {

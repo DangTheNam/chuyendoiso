@@ -21,7 +21,8 @@ Chỉ dùng khóa anon/public trên trình duyệt. `service_role` chỉ đượ
 
 - Trang **Sản phẩm → Tải sản phẩm** nhận CSV có các cột `name`, `price`; hỗ trợ thêm `id`, `category`, `cost`, `stock`, `minStock`, `unit`.
 - Tải CSV khách hàng để khách hàng có thể chọn khi lập hóa đơn.
-- Báo cáo xuất workbook `.xlsx` gồm tổng quan, giao dịch, danh mục và sản phẩm.
+- Menu **Sản phẩm & kho** gộp danh mục, giá/tồn, nhập hàng, cảnh báo và lịch sử nhập kho trên cùng một trang.
+- Báo cáo xuất một sheet Excel theo mẫu gồm `Chi_so`, `Gia_tri`, `Sản Phẩm`, `Doanh thu theo tháng`, `Lợi nhuận %`, `Thuộc danh mục`. Chỉ ghi doanh thu/lợi nhuận khi dữ liệu hóa đơn và giá vốn có sẵn; trường thiếu dữ liệu được ghi chú thay vì tự tạo số.
 - CSV giao dịch có `CustomerID`, `Category`, `ItemPurchased`, `Amount` và các cột tùy chọn khác được nhận diện tự động.
 - CSV Retail/Warehouse có `YEAR`, `MONTH`, `ITEM CODE`, `ITEM DESCRIPTION`, `RETAIL SALES`, `RETAIL TRANSFERS`, `WAREHOUSE SALES` được tự nhận dạng; báo cáo số lượng theo kỳ/sản phẩm/nhà cung cấp. Tệp này không có giá bán hay tồn cuối kỳ nên không thể tính doanh thu tiền hoặc tồn kho hiện tại.
 - Báo cáo hợp nhất hóa đơn, dữ liệu giao dịch mua và Retail/Warehouse: doanh thu/lợi nhuận gộp theo tháng, xếp hạng mặt hàng, xu hướng mua và xuất Excel nhiều trang. Dự báo số lượng bán dùng trung bình trọng số 3 tháng gần nhất và chỉ bật khi có hóa đơn trong đủ 3 tháng liền kề; đây là ước tính tham khảo, không phải mô hình machine-learning.
