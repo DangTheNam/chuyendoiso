@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Quản lý cửa hàng | Số hóa bán lẻ</title>
+  <style>
+    :root {
+      --ink: #17233c;
+      --muted: #8490a6;
+      --line: #e9edf4;
+      --surface: #fff;
+      --canvas: #f5f7fb;
+      --primary: #5667e9;
+      --primary-soft: #eef0ff;
+      --green: #20a879;
+      --green-soft: #e9f8f2;
+      --orange: #e6953c;
+      --orange-soft: #fff4e7;
+      --red: #e25d66;
+      --red-soft: #fff0f1;
+      --shadow: 0 8px 26px rgba(32, 48, 82, .045);
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--canvas); font-family: Inter, "Segoe UI", Arial, sans-serif; font-size: 14px; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app { display: flex; min-height: 100vh; }
+    .sidebar { width: 248px; position: fixed; inset: 0 auto 0 0; background: #fff; border-right: 1px solid var(--line); padding: 25px 16px; display: flex; flex-direction: column; z-index: 4; }
+    .brand { display: flex; align-items: center; gap: 11px; padding: 0 11px 29px; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 12px; color: #fff; display: grid; place-items: center; background: linear-gradient(140deg, #7180f5, #4f5cda); box-shadow: 0 6px 12px #5667e94a; font-size: 19px; font-weight: 800; }
+    .brand-name { font-weight: 750; letter-spacing: -.3px; font-size: 15px; }
+    .brand-sub { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .nav-label { color: #a4adbd; font-size: 10px; font-weight: 750; letter-spacing: 1.15px; padding: 8px 12px 10px; }
+    .nav { display: grid; gap: 5px; }
+    .nav button { width: 100%; padding: 11px 12px; text-align: left; border: 0; border-radius: 9px; color: #727f96; background: transparent; display: flex; align-items: center; gap: 12px; font-weight: 550; transition: .15s ease; }
+    .nav button:hover { color: var(--primary); background: #f6f7ff; }
+    .nav button.active { color: var(--primary); background: var(--primary-soft); font-weight: 650; }
+    .nav-icon { display: inline-grid; place-items: center; width: 19px; font-size: 17px; }
+    .sidebar-bottom { margin-top: auto; }
+    .help-box { padding: 15px; border-radius: 12px; background: #f7f8fc; color: #69758b; font-size: 12px; line-height: 1.55; }
+    .help-box strong { display: block; color: var(--ink); font-size: 13px; margin-bottom: 5px; }
+    .profile { display: flex; align-items: center; gap: 10px; padding: 18px 8px 0; margin-top: 18px; border-top: 1px solid var(--line); }
+    .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: #e8ebff; color: #5867d9; font-weight: 700; }
+    .profile-name { font-size: 12px; font-weight: 650; }
+    .profile-role { color: var(--muted); font-size: 11px; margin-top: 3px; }
+    .main { width: calc(100% - 248px); margin-left: 248px; }
+    .topbar { height: 76px; background: rgba(255,255,255,.82); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; padding: 0 34px; position: sticky; top: 0; z-index: 3; backdrop-filter: blur(12px); }
+    .crumb { color: var(--muted); font-size: 12px; }
+    .crumb b { color: var(--ink); font-size: 13px; margin-left: 7px; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .today { color: var(--muted); font-size: 12px; }
+    .icon-button { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; color: #748098; background: #fff; position: relative; }
+    .notice-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--red); top: 7px; right: 7px; border: 1px solid white; }
+    .content { max-width: 1540px; margin: 0 auto; padding: 30px 34px 46px; }
+    .page-heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; gap: 15px; }
+    h1 { font-size: 23px; margin: 0; letter-spacing: -.55px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin: 7px 0 0; }
+    .btn { border: 0; border-radius: 8px; padding: 10px 14px; font-weight: 650; font-size: 12px; transition: .15s; }
+    .btn-primary { background: var(--primary); color: white; box-shadow: 0 5px 12px #5667e92b; }
+    .btn-primary:hover { background: #4657d6; transform: translateY(-1px); }
+    .btn-secondary { background: white; border: 1px solid var(--line); color: #657189; }
+    .btn-secondary:hover { background: #f8f9fc; }
+    .btn-danger { color: var(--red); background: var(--red-soft); }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .stat-card, .panel { background: var(--surface); border: 1px solid #edf0f5; border-radius: 12px; box-shadow: var(--shadow); }
+    .stat-card { padding: 18px 19px; min-height: 130px; }
+    .stat-top { display: flex; justify-content: space-between; align-items: center; color: #77839a; font-size: 12px; }
+    .stat-icon { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; font-size: 16px; }
+    .stat-value { font-size: 24px; font-weight: 750; letter-spacing: -.6px; margin-top: 13px; }
+    .stat-foot { color: var(--muted); font-size: 11px; margin-top: 6px; }
+    .positive { color: var(--green); font-weight: 650; }
+    .dashboard-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .9fr); gap: 18px; }
+    .panel { padding: 19px; min-width: 0; }
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .panel-title { font-size: 14px; font-weight: 700; }
+    .panel-note { color: var(--muted); font-size: 11px; margin-top: 4px; }
+    .select-sm { border: 1px solid var(--line); background: #fff; color: #768198; padding: 7px 9px; border-radius: 7px; font-size: 11px; }
+    .chart-wrap { height: 246px; position: relative; }
+    canvas { width: 100%; height: 100%; display: block; }
+    .legend { display: flex; gap: 17px; color: var(--muted); font-size: 11px; align-items: center; }
+    .legend span:before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); display: inline-block; margin-right: 6px; }
+    .legend .legend-last:before { background: #aeb8ff; }
+    .alert-list, .rank-list { display: grid; gap: 12px; }
+    .alert-row { display: flex; gap: 10px; align-items: center; padding: 10px; border-radius: 9px; background: #fffaf4; }
+    .alert-symbol { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; color: var(--orange); background: var(--orange-soft); }
+    .alert-info { min-width: 0; flex: 1; }
+    .alert-name { font-size: 12px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .alert-meta { color: var(--muted); font-size: 10px; margin-top: 4px; }
+    .alert-qty { color: var(--orange); font-weight: 700; font-size: 11px; white-space: nowrap; }
+    .panel-link { border: 0; padding: 3px 0; background: none; color: var(--primary); font-size: 11px; font-weight: 650; }
+    .bottom-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(270px, .8fr); gap: 18px; margin-top: 18px; }
+    .rank-item { display: flex; align-items: center; gap: 10px; }
+    .rank-number { width: 23px; height: 23px; border-radius: 7px; display: grid; place-items: center; background: #f2f4f8; color: #8792a6; font-size: 10px; font-weight: 700; }
+    .rank-details { flex: 1; min-width: 0; }
+    .rank-name { font-size: 11px; font-weight: 650; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .rank-bar { height: 4px; border-radius: 4px; background: #f0f2f7; margin-top: 6px; overflow: hidden; }
+    .rank-bar i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+    .rank-sales { color: #657189; font-size: 10px; white-space: nowrap; }
+    .table-panel { padding: 0; overflow: hidden; }
+    .table-toolbar { padding: 15px 18px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--line); }
+    .toolbar-left, .toolbar-right { display: flex; gap: 9px; align-items: center; }
+    .search { width: 220px; border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; color: var(--ink); outline: none; font-size: 12px; }
+    .search:focus, .field input:focus, .field select:focus { border-color: #9da7f5; box-shadow: 0 0 0 3px #5667e914; }
+    .filter-select { border: 1px solid var(--line); border-radius: 8px; padding: 9px; color: #6d7890; background: #fff; font-size: 12px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; }
+    th { padding: 12px 18px; background: #fafbfc; border-bottom: 1px solid var(--line); color: #9aa4b6; font-size: 10px; font-weight: 700; letter-spacing: .45px; text-transform: uppercase; }
+    td { padding: 13px 18px; border-bottom: 1px solid #f0f2f6; color: #58657d; font-size: 12px; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #fcfcfe; }
+    .product-cell { display: flex; align-items: center; gap: 10px; }
+    .product-art { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: #f0f1ff; font-size: 16px; }
+    .product-name { color: var(--ink); font-weight: 650; }
+    .product-sub { color: #a2aabb; font-size: 10px; margin-top: 4px; }
+    .badge { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 6px; font-size: 10px; font-weight: 650; }
+    .badge-green { background: var(--green-soft); color: var(--green); }
+    .badge-orange { background: var(--orange-soft); color: #c5822c; }
+    .badge-red { background: var(--red-soft); color: var(--red); }
+    .badge-blue { background: var(--primary-soft); color: var(--primary); }
+    .row-actions { display: flex; gap: 6px; }
+    .row-action { border: 0; padding: 5px 7px; border-radius: 6px; color: #8a95a8; background: transparent; font-size: 11px; }
+    .row-action:hover { color: var(--primary); background: var(--primary-soft); }
+    .table-footer { padding: 13px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .empty { color: var(--muted); text-align: center; padding: 35px 15px; font-size: 12px; }
+    .report-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 18px; }
+    .purchase-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .report-card { padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+    .report-card-label { color: var(--muted); font-size: 11px; }
+    .report-card-value { font-size: 20px; font-weight: 750; margin-top: 8px; }
+    .report-card-sub { color: var(--green); font-size: 10px; margin-top: 5px; }
+    .modal-backdrop { position: fixed; inset: 0; background: #10182b66; display: grid; place-items: center; padding: 18px; z-index: 10; }
+    .modal { width: min(500px, 100%); background: #fff; border-radius: 14px; box-shadow: 0 20px 70px #17233c40; overflow: hidden; max-height: 92vh; display: flex; flex-direction: column; }
+    .modal-head { padding: 19px 21px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+    .modal-head h2 { font-size: 16px; margin: 0; }
+    .modal-close { border: 0; background: none; color: #8a95a8; font-size: 20px; }
+    .modal-body { padding: 19px 21px; overflow: auto; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .field { display: grid; gap: 6px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { color: #6e7a91; font-size: 11px; font-weight: 650; }
+    .field input, .field select { min-width: 0; padding: 10px 11px; border: 1px solid var(--line); border-radius: 8px; outline: none; color: var(--ink); background: #fff; font-size: 12px; }
+    .modal-foot { padding: 14px 21px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+    .toast { position: fixed; z-index: 20; bottom: 22px; right: 24px; background: #19253d; color: #fff; padding: 12px 16px; border-radius: 9px; box-shadow: 0 8px 24px #17233c40; font-size: 12px; animation: appear .2s ease; }
+    @keyframes appear { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .mobile-menu { display: none; }
+    @media (max-width: 1050px) {
+      .sidebar { width: 214px; }
+      .main { width: calc(100% - 214px); margin-left: 214px; }
+      .content { padding: 25px 22px 40px; }
+      .topbar { padding: 0 22px; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .dashboard-grid, .bottom-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .sidebar { width: 74px; padding: 18px 10px; }
+      .brand { padding: 0 8px 25px; }
+      .brand-copy, .nav-label, .nav-text, .sidebar-bottom { display: none; }
+      .nav button { justify-content: center; padding: 12px 5px; }
+      .nav-icon { font-size: 19px; }
+      .main { width: calc(100% - 74px); margin-left: 74px; }
+      .topbar { height: 64px; padding: 0 14px; }
+      .content { padding: 22px 14px 34px; }
+      .page-heading { align-items: center; }
+      h1 { font-size: 20px; }
+      .subtitle { font-size: 11px; }
+      .stats { gap: 10px; }
+      .stat-card { padding: 13px; min-height: 116px; }
+      .stat-value { font-size: 20px; }
+      .stat-top { font-size: 10px; }
+      .table-toolbar { flex-wrap: wrap; }
+      .search { width: 100%; }
+      .toolbar-left { width: 100%; }
+      .toolbar-right { margin-left: auto; }
+      .report-cards { grid-template-columns: 1fr; }
+      .purchase-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .today { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">S</div>
+        <div class="brand-copy"><div class="brand-name">Số hóa bán lẻ</div><div class="brand-sub">Hệ thống quản lý cửa hàng</div></div>
+      </div>
+      <div class="nav-label">TỔNG QUAN</div>
+      <nav class="nav" id="navigation">
+        <button class="active" data-page="dashboard"><span class="nav-icon">▦</span><span class="nav-text">Tổng quan</span></button>
+        <button data-page="products"><span class="nav-icon">▤</span><span class="nav-text">Sản phẩm</span></button>
+        <button data-page="inventory"><span class="nav-icon">▣</span><span class="nav-text">Kho hàng</span></button>
+        <button data-page="sales"><span class="nav-icon">▧</span><span class="nav-text">Bán hàng</span></button>
+        <button data-page="customers"><span class="nav-icon">♙</span><span class="nav-text">Khách hàng</span></button>
+        <button data-page="employees"><span class="nav-icon">♧</span><span class="nav-text">Nhân viên</span></button>
+        <button data-page="reports"><span class="nav-icon">▥</span><span class="nav-text">Báo cáo</span></button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-box"><strong>Cần hỗ trợ?</strong>Quản lý cửa hàng dễ dàng hơn với dữ liệu được cập nhật theo thời gian thực.</div>
+        <div class="profile"><div class="avatar">AD</div><div><div class="profile-name">Quản trị viên</div><div class="profile-role">Chủ cửa hàng</div></div></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb">Cửa hàng của bạn <b id="crumb-page">/ Tổng quan</b></div>
+        <div class="top-actions"><span class="today" id="today-label"></span><button class="icon-button" id="notice-button" title="Xem cảnh báo">♧<span class="notice-dot" id="notice-dot"></span></button></div>
+      </header>
+      <section class="content" id="app-content"></section>
+    </main>
+  </div>
+  <div id="overlay-root"></div>
+  <script>
+    const STORE_KEY = "so-hoa-ban-le-v2";
+    localStorage.removeItem("so-hoa-ban-le-v1");
+    const VND = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
+    const today = new Date();
+    const localISODate = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const isoToday = localISODate(today);
+    const ago = days => { const date = new Date(); date.setDate(date.getDate() - days); return localISODate(date); };
+    const initialData = { products: [], customers: [], employees: [], invoices: [], stockLogs: [], purchases: [] };
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORE_KEY);
+        if (!saved) return structuredClone(initialData);
+        const parsed = JSON.parse(saved);
+        if (!parsed || !Array.isArray(parsed.products) || !Array.isArray(parsed.invoices)) throw new Error("Dữ liệu lưu không hợp lệ");
+        return { ...structuredClone(initialData), ...parsed };
+      } catch (error) {
+        console.error("Không thể đọc dữ liệu cửa hàng:", error);
+        return structuredClone(initialData);
+      }
+    }
+    let data = loadData();
+    let currentPage = "dashboard";
+    let searchQuery = "";
+    let stockFilter = "all";
+    function persist() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    function money(value) { return VND.format(Number(value) || 0); }
+    function escapeHTML(value) { return String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char])); }
+    function getProduct(id) { return data.products.find(product => product.id === id); }
+    function dateText(date) { return new Date(date + "T00:00:00").toLocaleDateString("vi-VN"); }
+    function idFor(prefix, list) {
+      const max = list.reduce((value, item) => Math.max(value, Number((String(item.id || "").match(/\d+/) || [0])[0])), 0);
+      return prefix + String(max + 1).padStart(3, "0");
+    }
+    const pageNames = { dashboard: "Tổng quan", products: "Sản phẩm", inventory: "Kho hàng", sales: "Bán hàng", customers: "Khách hàng", employees: "Nhân viên", reports: "Báo cáo" };
+    document.getElementById("today-label").textContent = today.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    document.getElementById("navigation").addEventListener("click", event => {
+      const button = event.target.closest("button[data-page]");
+      if (!button) return;
+      currentPage = button.dataset.page;
+      searchQuery = "";
+      document.querySelectorAll(".nav button").forEach(item => item.classList.toggle("active", item === button));
+      render();
+    });
+    document.getElementById("notice-button").addEventListener("click", () => { currentPage = "inventory"; document.querySelector('[data-page="inventory"]').click(); });
+    function render() {
+      document.getElementById("crumb-page").textContent = "/ " + pageNames[currentPage];
+      document.getElementById("app-content").innerHTML = currentPage === "dashboard" ? (data.purchases.length ? renderPurchaseDashboard() : renderDashboard()) :
+        currentPage === "products" ? renderProducts() :
+        currentPage === "inventory" ? renderInventory() :
+        currentPage === "sales" ? renderSales() :
+        currentPage === "customers" ? renderPeople("customers") :
+        currentPage === "employees" ? renderPeople("employees") : (data.purchases.length ? renderPurchaseReports() : renderReports());
+      bindPageActions();
+      if (currentPage === "dashboard" || currentPage === "reports") drawRevenueChart();
+    }
+    function pageHeader(title, subtitle, actionText, action) {
+      return `<div class="page-heading"><div><h1>${title}</h1><p class="subtitle">${subtitle}</p></div>${actionText ? `<button class="btn btn-primary" data-action="${action}">＋ ${actionText}</button>` : ""}</div>`;
+    }
+    function statCard(label, value, icon, bg, sub) {
+      return `<div class="stat-card"><div class="stat-top"><span>${label}</span><span class="stat-icon" style="background:${bg}">${icon}</span></div><div class="stat-value">${value}</div><div class="stat-foot">${sub}</div></div>`;
+    }
+    function lowStock() { return data.products.filter(product => product.stock <= product.minStock); }
+    function soldCounts() {
+      const result = {};
+      data.invoices.forEach(invoice => invoice.items.forEach(item => { result[item.productId] = (result[item.productId] || 0) + Number(item.qty); }));
+      return result;
+    }
+    function revenueFor(date) { return data.invoices.filter(invoice => invoice.date === date).reduce((sum, invoice) => sum + invoice.total, 0); }
+    function renderDashboard() {
+      const todayRevenue = revenueFor(isoToday);
+      const soldToday = data.invoices.filter(invoice => invoice.date === isoToday).reduce((sum, invoice) => sum + invoice.items.reduce((subtotal, item) => subtotal + item.qty, 0), 0);
+      const best = Object.entries(soldCounts()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const recent = [...data.invoices].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 5);
+      return `${pageHeader(data.products.length ? "Chào buổi sáng 👋" : "Bắt đầu quản lý cửa hàng", data.products.length ? "Đây là tình hình hoạt động cửa hàng của bạn hôm nay." : "Chưa có dữ liệu. Tải lên tệp CSV hoặc JSON để bắt đầu.", data.products.length ? "Tạo hóa đơn" : "Tải dữ liệu", data.products.length ? "new-sale" : "import-data")}
+        <div class="stats">
+          ${statCard("Doanh thu hôm nay", money(todayRevenue), "↗", "#eef0ff", `<span class="positive">● ${data.invoices.filter(i => i.date === isoToday).length} hóa đơn</span> · ${soldToday} sản phẩm`)}
+          ${statCard("Tổng sản phẩm", data.products.length, "▤", "#e9f8f2", `${data.products.reduce((sum, item) => sum + item.stock, 0)} sản phẩm trong kho`)}
+          ${statCard("Khách hàng", data.customers.length, "♙", "#fff4e7", `Đã ghi nhận ${data.customers.length} khách hàng`)}
+          ${statCard("Cần nhập thêm", lowStock().length, "⚠", "#fff0f1", lowStock().length ? `<span style="color:var(--red)">● ${lowStock().length} mặt hàng sắp hết</span>` : "Tồn kho đang ổn định")}
+        </div>
+        <div class="dashboard-grid">
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Doanh thu bán hàng</div><div class="panel-note">Theo dõi doanh thu trong 7 ngày gần nhất</div></div><div class="legend"><span>Tuần này</span><span class="legend-last">Trước đó</span></div></div><div class="chart-wrap"><canvas id="revenue-chart"></canvas></div></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Cảnh báo tồn kho</div><div class="panel-note">${lowStock().length} mặt hàng cần chú ý</div></div><button class="panel-link" data-page-link="inventory">Xem kho →</button></div>
+            <div class="alert-list">${lowStock().length ? lowStock().slice(0, 4).map(product => `<div class="alert-row"><div class="alert-symbol">⚠</div><div class="alert-info"><div class="alert-name">${escapeHTML(product.name)}</div><div class="alert-meta">Tối thiểu ${product.minStock} ${escapeHTML(product.unit.toLowerCase())}</div></div><div class="alert-qty">Còn ${product.stock}</div></div>`).join("") : `<div class="empty">Tồn kho đang ổn định.</div>`}</div>
+          </div>
+        </div>
+        <div class="bottom-grid">
+          <div class="panel table-panel"><div class="table-toolbar"><div class="panel-title">Giao dịch gần đây</div><button class="panel-link" data-page-link="sales">Tất cả hóa đơn →</button></div>${invoiceTable(recent, false)}</div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm bán chạy</div><div class="panel-note">Xếp hạng theo số lượng đã bán</div></div></div><div class="rank-list">${best.length ? best.map(([id, count], index) => {
+            const product = getProduct(id); return product ? `<div class="rank-item"><span class="rank-number">${index + 1}</span><div class="rank-details"><div class="rank-name">${escapeHTML(product.name)}</div><div class="rank-bar"><i style="width:${Math.max(8, count / best[0][1] * 100)}%"></i></div></div><span class="rank-sales">${count} đã bán</span></div>` : "";
+          }).join("") : `<div class="empty">Chưa có dữ liệu bán hàng.</div>`}</div></div>
+        </div>`;
+    }
+    function productsTable(products) {
+      if (!products.length) return `<div class="empty">Không tìm thấy sản phẩm nào.</div>`;
+      return `<div class="table-scroll"><table><thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Giá bán</th><th>Tồn kho</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>${products.map(product => `<tr>
+        <td><div class="product-cell"><div class="product-art">${escapeHTML(product.icon || "📦")}</div><div><div class="product-name">${escapeHTML(product.name)}</div><div class="product-sub">${escapeHTML(product.id)} · ${escapeHTML(product.unit)}</div></div></div></td>
+        <td>${escapeHTML(product.category)}</td><td>${money(product.price)}</td><td>${product.stock} ${escapeHTML(product.unit.toLowerCase())}</td>
+        <td>${product.stock <= product.minStock ? `<span class="badge badge-orange">Sắp hết hàng</span>` : `<span class="badge badge-green">Còn hàng</span>`}</td>
+        <td><div class="row-actions"><button class="row-action" data-action="edit-product" data-id="${escapeHTML(product.id)}">Sửa</button><button class="row-action" data-action="delete-product" data-id="${escapeHTML(product.id)}">Xóa</button></div></td></tr>`).join("")}</tbody></table></div>`;
+    }
+    function renderProducts() {
+      const query = searchQuery.toLocaleLowerCase("vi");
+      const products = data.products.filter(product => `${product.name} ${product.id} ${product.category}`.toLocaleLowerCase("vi").includes(query));
+      return `${pageHeader("Sản phẩm", "Quản lý danh mục và thông tin sản phẩm của cửa hàng.", "Thêm sản phẩm", "add-product")}
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, mã sản phẩm..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${products.length} sản phẩm</span></div></div>${productsTable(products)}<div class="table-footer">Tổng cộng ${data.products.length} sản phẩm trong danh mục</div></div>`;
+    }
+    function renderInventory() {
+      const query = searchQuery.toLocaleLowerCase("vi");
+      let products = data.products.filter(product => `${product.name} ${product.id} ${product.category}`.toLocaleLowerCase("vi").includes(query));
+      if (stockFilter === "low") products = products.filter(product => product.stock <= product.minStock);
+      return `${pageHeader("Quản lý kho hàng", "Theo dõi tồn kho và ghi nhận các lần nhập hàng.", "Nhập hàng", "stock-in")}
+        <div class="stats">${statCard("Tổng mặt hàng", data.products.length, "▤", "#eef0ff", "Mặt hàng đang quản lý")}${statCard("Tổng số lượng tồn", data.products.reduce((sum, product) => sum + product.stock, 0), "▣", "#e9f8f2", "Đơn vị sản phẩm trong kho")}${statCard("Sắp hết hàng", lowStock().length, "⚠", "#fff4e7", "Bằng hoặc dưới mức tối thiểu")}${statCard("Giá trị tồn kho", money(data.products.reduce((sum, product) => sum + product.cost * product.stock, 0)), "₫", "#f0edff", "Tạm tính theo giá nhập")}</div>
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm sản phẩm..." value="${escapeHTML(searchQuery)}"><select class="filter-select" id="stock-filter"><option value="all" ${stockFilter === "all" ? "selected" : ""}>Tất cả tồn kho</option><option value="low" ${stockFilter === "low" ? "selected" : ""}>Sắp hết hàng</option></select></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${products.length} mặt hàng</span></div></div>${productsTable(products)}</div>
+        <div class="panel table-panel" style="margin-top:18px"><div class="table-toolbar"><div><div class="panel-title">Lịch sử nhập hàng</div><div class="panel-note">Những lần nhập kho gần đây</div></div></div>${stockTable()}</div>`;
+    }
+    function stockTable() {
+      const logs = [...data.stockLogs].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+      return logs.length ? `<div class="table-scroll"><table><thead><tr><th>Mã phiếu</th><th>Ngày nhập</th><th>Sản phẩm</th><th>Số lượng</th><th>Ghi chú</th></tr></thead><tbody>${logs.map(log => `<tr><td><span class="badge badge-blue">${escapeHTML(log.id)}</span></td><td>${dateText(log.date)}</td><td>${escapeHTML(log.productName)}</td><td><span class="positive">+${log.qty}</span></td><td>${escapeHTML(log.note)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="empty">Chưa có giao dịch nhập hàng.</div>`;
+    }
+    function invoiceTable(invoices, actions = true) {
+      return invoices.length ? `<div class="table-scroll"><table><thead><tr><th>Mã hóa đơn</th><th>Ngày bán</th><th>Khách hàng</th><th>Sản phẩm</th><th>Tổng tiền</th><th>Trạng thái</th>${actions ? "<th>Thao tác</th>" : ""}</tr></thead><tbody>${invoices.map(invoice => `<tr><td><span class="badge badge-blue">${escapeHTML(invoice.id)}</span></td><td>${dateText(invoice.date)}</td><td>${escapeHTML(invoice.customerName)}</td><td>${invoice.items.length} mặt hàng</td><td style="color:var(--ink);font-weight:650">${money(invoice.total)}</td><td><span class="badge badge-green">${escapeHTML(invoice.status)}</span></td>${actions ? `<td><button class="row-action" data-action="view-invoice" data-id="${escapeHTML(invoice.id)}">Chi tiết</button></td>` : ""}</tr>`).join("")}</tbody></table></div>` : `<div class="empty">Chưa có hóa đơn nào.</div>`;
+    }
+    function renderSales() {
+      const query = searchQuery.toLocaleLowerCase("vi");
+      const invoices = [...data.invoices].filter(invoice => `${invoice.id} ${invoice.customerName}`.toLocaleLowerCase("vi").includes(query)).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+      const revenue = data.invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+      return `${pageHeader("Bán hàng & hóa đơn", "Tạo giao dịch bán hàng và theo dõi lịch sử hóa đơn.", "Tạo hóa đơn", "new-sale")}
+        <div class="stats">${statCard("Tổng hóa đơn", data.invoices.length, "▧", "#eef0ff", "Hóa đơn đã ghi nhận")}${statCard("Tổng doanh thu", money(revenue), "↗", "#e9f8f2", "Từ tất cả giao dịch")}${statCard("Hôm nay", money(revenueFor(isoToday)), "◷", "#fff4e7", "Doanh thu trong ngày")}${statCard("Số sản phẩm", data.invoices.reduce((sum, invoice) => sum + invoice.items.reduce((s, item) => s + item.qty, 0), 0), "▤", "#f0edff", "Tổng đơn vị đã bán")}</div>
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm mã hóa đơn, khách hàng..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${invoices.length} hóa đơn</span></div></div>${invoiceTable(invoices)}</div>`;
+    }
+    function renderPeople(type) {
+      const customers = type === "customers";
+      const list = data[type];
+      const query = searchQuery.toLocaleLowerCase("vi");
+      const filtered = list.filter(person => `${person.name} ${person.id} ${person.phone}`.toLocaleLowerCase("vi").includes(query));
+      const title = customers ? "Khách hàng" : "Nhân viên";
+      return `${pageHeader(title, customers ? "Lưu trữ thông tin và chăm sóc khách hàng thân thiết." : "Quản lý thông tin và vai trò nhân sự cửa hàng.", customers ? "Thêm khách hàng" : "Thêm nhân viên", customers ? "add-customer" : "add-employee")}
+        <div class="stats">${statCard(customers ? "Tổng khách hàng" : "Tổng nhân viên", list.length, customers ? "♙" : "♧", "#eef0ff", customers ? "Hồ sơ khách hàng" : "Nhân sự cửa hàng")}${customers ? statCard("Tổng chi tiêu", money(list.reduce((sum, person) => sum + (person.spent || 0), 0)), "↗", "#e9f8f2", "Giá trị mua hàng tích lũy") : statCard("Đang làm việc", list.filter(person => person.status === "Đang làm việc").length, "✓", "#e9f8f2", "Nhân viên hoạt động")}${customers ? statCard("Hóa đơn", data.invoices.length, "▧", "#fff4e7", "Giao dịch đã tạo") : statCard("Vị trí", [...new Set(list.map(person => person.role))].length, "▤", "#fff4e7", "Vai trò trong cửa hàng")}</div>
+        <div class="panel table-panel"><div class="table-toolbar"><div class="toolbar-left"><input class="search" data-search placeholder="⌕  Tìm tên, số điện thoại..." value="${escapeHTML(searchQuery)}"></div><div class="toolbar-right"><span style="color:var(--muted);font-size:11px">${filtered.length} hồ sơ</span></div></div>${!filtered.length ? `<div class="empty">Không tìm thấy dữ liệu.</div>` : `<div class="table-scroll"><table><thead><tr><th>Mã</th><th>Họ và tên</th><th>Số điện thoại</th>${customers ? "<th>Email</th><th>Ngày tham gia</th><th>Tổng chi tiêu</th>" : "<th>Vị trí</th><th>Trạng thái</th>"}<th>Thao tác</th></tr></thead><tbody>${filtered.map(person => `<tr><td><span class="badge badge-blue">${escapeHTML(person.id)}</span></td><td class="product-name">${escapeHTML(person.name)}</td><td>${escapeHTML(person.phone)}</td>${customers ? `<td>${escapeHTML(person.email || "—")}</td><td>${dateText(person.joined)}</td><td>${money(person.spent || 0)}</td>` : `<td>${escapeHTML(person.role)}</td><td><span class="badge badge-green">${escapeHTML(person.status)}</span></td>`}<td><button class="row-action" data-action="edit-${customers ? "customer" : "employee"}" data-id="${escapeHTML(person.id)}">Sửa</button><button class="row-action" data-action="delete-person" data-type="${type}" data-id="${escapeHTML(person.id)}">Xóa</button></td></tr>`).join("")}</tbody></table></div>`}</div>`;
+    }
+    function renderReports() {
+      const counts = soldCounts();
+      const ranked = data.products.map(product => ({ ...product, sold: counts[product.id] || 0 })).sort((a, b) => b.sold - a.sold);
+      const slow = [...ranked].sort((a, b) => a.sold - b.sold).slice(0, 5);
+      const revenue = data.invoices.reduce((sum, invoice) => sum + invoice.total, 0);
+      const cost = data.invoices.reduce((sum, invoice) => sum + invoice.items.reduce((value, item) => value + (getProduct(item.productId)?.cost || 0) * item.qty, 0), 0);
+      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Dữ liệu hỗ trợ bạn hiểu rõ hoạt động kinh doanh.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
+        <div class="report-cards"><div class="report-card"><div class="report-card-label">Tổng doanh thu</div><div class="report-card-value">${money(revenue)}</div><div class="report-card-sub">${data.invoices.length} hóa đơn đã ghi nhận</div></div><div class="report-card"><div class="report-card-label">Lợi nhuận gộp ước tính</div><div class="report-card-value">${money(revenue - cost)}</div><div class="report-card-sub">Doanh thu trừ giá vốn hàng bán</div></div><div class="report-card"><div class="report-card-label">Giá trị tồn kho</div><div class="report-card-value">${money(data.products.reduce((sum, item) => sum + item.cost * item.stock, 0))}</div><div class="report-card-sub">${lowStock().length} mặt hàng dưới mức tối thiểu</div></div></div>
+        <div class="dashboard-grid"><div class="panel"><div class="panel-head"><div><div class="panel-title">Biểu đồ doanh thu</div><div class="panel-note">So sánh doanh thu 7 ngày gần nhất với tuần trước</div></div><div class="legend"><span>Tuần này</span><span class="legend-last">Tuần trước</span></div></div><div class="chart-wrap"><canvas id="revenue-chart"></canvas></div></div>
+        <div class="panel"><div class="panel-head"><div><div class="panel-title">Tình trạng tồn kho</div><div class="panel-note">Tỷ lệ mặt hàng theo mức tồn</div></div></div>
+          <div style="padding:10px 0 20px"><div style="height:12px;display:flex;border-radius:8px;overflow:hidden;background:#f1f3f8"><i style="width:${data.products.length ? data.products.filter(p => p.stock > p.minStock).length / data.products.length * 100 : 0}%;background:var(--green)"></i><i style="flex:1;background:var(--orange)"></i></div>
+          <div style="display:grid;gap:12px;margin-top:18px;font-size:11px;color:var(--muted)"><div style="display:flex;justify-content:space-between"><span><span style="color:var(--green)">●</span> Đủ hàng</span><b style="color:var(--ink)">${data.products.filter(p => p.stock > p.minStock).length} sản phẩm</b></div><div style="display:flex;justify-content:space-between"><span><span style="color:var(--orange)">●</span> Sắp hết hàng</span><b style="color:var(--ink)">${lowStock().length} sản phẩm</b></div></div></div>
+        </div></div>
+        <div class="bottom-grid"><div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm bán chạy</div><div class="panel-note">Top 5 theo số lượng bán ra</div></div></div><div class="rank-list">${ranked.filter(item => item.sold > 0).slice(0, 5).map((product, index) => `<div class="rank-item"><span class="rank-number">${index + 1}</span><div class="rank-details"><div class="rank-name">${escapeHTML(product.name)}</div><div class="rank-bar"><i style="width:${Math.max(8, product.sold / Math.max(1, ranked[0].sold) * 100)}%"></i></div></div><span class="rank-sales">${product.sold} đã bán</span></div>`).join("") || `<div class="empty">Chưa có dữ liệu.</div>`}</div></div>
+        <div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm bán chậm</div><div class="panel-note">Cân nhắc chương trình khuyến mãi</div></div></div><div class="rank-list">${slow.map(product => `<div class="rank-item"><span class="rank-number">·</span><div class="rank-details"><div class="rank-name">${escapeHTML(product.name)}</div><div class="rank-bar"><i style="width:${product.sold ? Math.max(8, product.sold / Math.max(1, ranked[0].sold) * 100) : 0}%;background:#aeb8ff"></i></div></div><span class="rank-sales">${product.sold} đã bán</span></div>`).join("")}</div></div></div>`;
+    }
+    function purchaseSummary() {
+      const amount = data.purchases.reduce((sum, purchase) => sum + purchase.amount, 0);
+      const average = key => {
+        const values = data.purchases.map(purchase => purchase[key]).filter(value => Number.isFinite(value));
+        return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0;
+      };
+      return {
+        amount,
+        rows: data.purchases.length,
+        customers: new Set(data.purchases.map(purchase => purchase.customerId).filter(Boolean)).size,
+        averageAmount: data.purchases.length ? amount / data.purchases.length : 0,
+        averageRating: average("itemRating"),
+        averageDiscount: average("discountApplied"),
+        averageAge: average("age"),
+        averagePrevious: average("previousPurchases")
+      };
+    }
+    function purchaseGroups(field) {
+      const groups = new Map();
+      data.purchases.forEach(purchase => {
+        const key = String(purchase[field] || "Không xác định");
+        if (!groups.has(key)) groups.set(key, { name: key, count: 0, amount: 0, rating: 0, discount: 0 });
+        const group = groups.get(key);
+        group.count++;
+        group.amount += purchase.amount;
+        group.rating += purchase.itemRating || 0;
+        group.discount += purchase.discountApplied || 0;
+      });
+      return [...groups.values()].map(group => ({ ...group, average: group.amount / group.count, averageRating: group.rating / group.count, averageDiscount: group.discount / group.count }));
+    }
+    function amountText(value) {
+      return new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    }
+    function purchaseRanking(groups, metric, suffix) {
+      const maximum = Math.max(1, ...groups.map(group => group[metric]));
+      return groups.map((group, index) => `<div class="rank-item"><span class="rank-number">${index + 1}</span><div class="rank-details"><div class="rank-name">${escapeHTML(group.name)}</div><div class="rank-bar"><i style="width:${Math.max(4, group[metric] / maximum * 100)}%"></i></div></div><span class="rank-sales">${metric === "amount" ? amountText(group.amount) : group.count.toLocaleString("vi-VN") + " " + suffix}</span></div>`).join("");
+    }
+    function purchaseBreakdown(groups) {
+      const maximum = Math.max(1, ...groups.map(group => group.amount));
+      return groups.map(group => `<div class="rank-item"><div class="rank-details"><div class="rank-name">${escapeHTML(group.name)} <span style="color:var(--muted);font-weight:400">· ${group.count.toLocaleString("vi-VN")} lượt</span></div><div class="rank-bar"><i style="width:${Math.max(3, group.amount / maximum * 100)}%"></i></div></div><span class="rank-sales">${amountText(group.amount)}</span></div>`).join("");
+    }
+    function renderPurchaseDashboard() {
+      const summary = purchaseSummary();
+      const byCategory = purchaseGroups("category").sort((a, b) => b.amount - a.amount);
+      const byItemCount = purchaseGroups("itemPurchased").sort((a, b) => b.count - a.count).slice(0, 5);
+      const bySeason = purchaseGroups("season").sort((a, b) => b.amount - a.amount);
+      const byPayment = purchaseGroups("paymentMethod").sort((a, b) => b.count - a.count);
+      return `${pageHeader("Phân tích dữ liệu bán hàng", "Đã nhập dữ liệu giao dịch. Báo cáo được tổng hợp theo danh mục, mùa và sản phẩm.", "Tải dữ liệu khác", "import-data")}
+        <div class="stats">
+          ${statCard("Tổng Amount", amountText(summary.amount), "↗", "#eef0ff", "Đơn vị tiền theo tệp dữ liệu")}
+          ${statCard("Lượt mua", summary.rows.toLocaleString("vi-VN"), "▧", "#e9f8f2", "Số dòng giao dịch đã nhập")}
+          ${statCard("Khách hàng", summary.customers.toLocaleString("vi-VN"), "♙", "#fff4e7", "Mã khách hàng duy nhất")}
+          ${statCard("Amount trung bình", amountText(summary.averageAmount), "◷", "#f0edff", "Mỗi lượt mua")}
+        </div>
+        <div class="dashboard-grid">
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Doanh thu theo danh mục</div><div class="panel-note">Tổng Amount và số lượt mua trong từng danh mục</div></div></div><div class="rank-list">${purchaseBreakdown(byCategory)}</div></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Theo mùa</div><div class="panel-note">So sánh tổng giá trị giao dịch</div></div></div><div class="rank-list">${purchaseBreakdown(bySeason)}</div></div>
+        </div>
+        <div class="bottom-grid">
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm được mua nhiều</div><div class="panel-note">Xếp hạng theo số giao dịch, không phải số lượng tồn kho</div></div></div><div class="rank-list">${purchaseRanking(byItemCount, "count", "lượt")}</div></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Phương thức thanh toán</div><div class="panel-note">${summary.averageRating.toFixed(2)} / 5 điểm đánh giá trung bình</div></div></div><div class="rank-list">${purchaseBreakdown(byPayment)}</div></div>
+        </div>`;
+    }
+    function renderPurchaseReports() {
+      const summary = purchaseSummary();
+      const categories = purchaseGroups("category").sort((a, b) => b.amount - a.amount);
+      const itemsByAmount = purchaseGroups("itemPurchased").sort((a, b) => b.amount - a.amount).slice(0, 8);
+      const itemsByCount = purchaseGroups("itemPurchased").sort((a, b) => b.count - a.count);
+      const seasons = purchaseGroups("season").sort((a, b) => b.amount - a.amount);
+      const genders = purchaseGroups("gender").sort((a, b) => b.amount - a.amount);
+      const payments = purchaseGroups("paymentMethod").sort((a, b) => b.count - a.count);
+      const bottomItems = [...itemsByCount].sort((a, b) => a.count - b.count).slice(0, 5);
+      return `<div class="page-heading"><div><h1>Báo cáo & phân tích</h1><p class="subtitle">Tổng hợp ${summary.rows.toLocaleString("vi-VN")} lượt mua từ dữ liệu đã tải lên.</p></div><div style="display:flex;gap:8px"><button class="btn btn-secondary" data-action="clear-data">Xóa dữ liệu</button><button class="btn btn-primary" data-action="import-data">＋ Tải dữ liệu</button></div></div>
+        <div class="report-cards"><div class="report-card"><div class="report-card-label">Tổng Amount</div><div class="report-card-value">${amountText(summary.amount)}</div><div class="report-card-sub">Đơn vị tiền theo dữ liệu nguồn</div></div><div class="report-card"><div class="report-card-label">Amount trung bình / lượt</div><div class="report-card-value">${amountText(summary.averageAmount)}</div><div class="report-card-sub">${summary.rows.toLocaleString("vi-VN")} lượt giao dịch</div></div><div class="report-card"><div class="report-card-label">Đánh giá sản phẩm TB</div><div class="report-card-value">${summary.averageRating.toFixed(2)} / 5</div><div class="report-card-sub">Điểm trung bình từ ItemRating</div></div></div>
+        <div class="dashboard-grid">
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Giá trị theo danh mục</div><div class="panel-note">Xếp theo tổng Amount · ${categories.length} danh mục</div></div></div><div class="rank-list">${purchaseBreakdown(categories)}</div></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Mùa & phương thức thanh toán</div><div class="panel-note">Giá trị và tần suất trong tệp</div></div></div><div class="rank-list">${purchaseBreakdown(seasons)}${purchaseBreakdown(payments)}</div></div>
+        </div>
+        <div class="bottom-grid">
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm bán chạy theo lượt</div><div class="panel-note">Xếp hạng theo số giao dịch của từng mặt hàng</div></div></div><div class="rank-list">${purchaseRanking(itemsByCount.slice(0, 8), "count", "lượt")}</div></div>
+          <div class="panel"><div class="panel-head"><div><div class="panel-title">Sản phẩm bán chậm theo lượt</div><div class="panel-note">Các mặt hàng ít giao dịch nhất trong dữ liệu</div></div></div><div class="rank-list">${purchaseRanking(bottomItems, "count", "lượt")}</div></div>
+        </div>
+        <div class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Sản phẩm đóng góp Amount cao nhất</div><div class="panel-note">Tổng Amount theo mặt hàng; đơn vị giữ nguyên như trong tệp</div></div></div><div class="rank-list">${purchaseRanking(itemsByAmount, "amount", "lượt")}</div></div>
+        <div class="panel" style="margin-top:18px"><div class="panel-head"><div><div class="panel-title">Khách hàng & trải nghiệm</div><div class="panel-note">${summary.customers.toLocaleString("vi-VN")} mã khách hàng · Không có cột ngày nên chưa thể phân tích xu hướng theo thời gian</div></div></div><div class="report-cards purchase-metrics" style="margin-bottom:0"><div class="report-card"><div class="report-card-label">Tuổi trung bình</div><div class="report-card-value">${summary.averageAge.toFixed(1)}</div></div><div class="report-card"><div class="report-card-label">Giảm giá trung bình</div><div class="report-card-value">${summary.averageDiscount.toFixed(1)}%</div></div><div class="report-card"><div class="report-card-label">Lịch sử mua trước TB</div><div class="report-card-value">${summary.averagePrevious.toFixed(1)}</div></div><div class="report-card"><div class="report-card-label">Amount theo giới tính</div><div class="report-card-value" style="font-size:14px">${genders.map(group => `${escapeHTML(group.name)}: ${amountText(group.amount)}`).join("<br>")}</div></div></div></div>`;
+    }
+    function drawRevenueChart() {
+      const canvas = document.getElementById("revenue-chart");
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const scale = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, rect.width * scale);
+      canvas.height = Math.max(1, rect.height * scale);
+      const context = canvas.getContext("2d");
+      context.scale(scale, scale);
+      const width = rect.width, height = rect.height;
+      const pad = { left: 50, right: 10, top: 15, bottom: 28 };
+      const chartW = width - pad.left - pad.right, chartH = height - pad.top - pad.bottom;
+      const currentValues = [], previousValues = [], labels = [];
+      for (let day = 6; day >= 0; day--) {
+        const date = ago(day);
+        currentValues.push(revenueFor(date));
+        previousValues.push(revenueFor(ago(day + 7)));
+        labels.push(new Date(date + "T00:00:00").toLocaleDateString("vi-VN", { weekday: "short" }).replace(".", ""));
+      }
+      const max = Math.max(100000, ...currentValues, ...previousValues) * 1.15;
+      context.font = "10px Segoe UI, sans-serif";
+      context.textAlign = "right";
+      for (let line = 0; line <= 4; line++) {
+        const y = pad.top + chartH * line / 4;
+        context.strokeStyle = "#eef0f5"; context.lineWidth = 1;
+        context.beginPath(); context.moveTo(pad.left, y); context.lineTo(width - pad.right, y); context.stroke();
+        context.fillStyle = "#9aa4b6";
+        const value = max * (4 - line) / 4;
+        context.fillText(value >= 1000000 ? (value / 1000000).toFixed(1).replace(".0", "") + "tr" : Math.round(value / 1000) + "k", pad.left - 9, y + 3);
+      }
+      const points = currentValues.map((value, index) => ({ x: pad.left + chartW * index / 6, y: pad.top + chartH * (1 - value / max) }));
+      const previousPoints = previousValues.map((value, index) => ({ x: pad.left + chartW * index / 6, y: pad.top + chartH * (1 - value / max) }));
+      context.beginPath(); previousPoints.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+      context.setLineDash([4, 4]); context.strokeStyle = "#aeb8ff"; context.lineWidth = 2; context.stroke(); context.setLineDash([]);
+      const fill = context.createLinearGradient(0, pad.top, 0, pad.top + chartH);
+      fill.addColorStop(0, "#5667e930"); fill.addColorStop(1, "#5667e900");
+      context.beginPath(); points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+      context.lineTo(points[6].x, pad.top + chartH); context.lineTo(points[0].x, pad.top + chartH); context.closePath();
+      context.fillStyle = fill; context.fill();
+      context.beginPath(); points.forEach((point, index) => index ? context.lineTo(point.x, point.y) : context.moveTo(point.x, point.y));
+      context.strokeStyle = "#5667e9"; context.lineWidth = 2.5; context.lineJoin = "round"; context.stroke();
+      points.forEach((point, index) => {
+        context.beginPath(); context.arc(point.x, point.y, 3.5, 0, Math.PI * 2); context.fillStyle = "#fff"; context.fill(); context.strokeStyle = "#5667e9"; context.lineWidth = 2; context.stroke();
+        context.fillStyle = "#929db0"; context.textAlign = "center"; context.fillText(labels[index], point.x, height - 7);
+      });
+    }
+    function bindPageActions() {
+      document.querySelectorAll("[data-action]").forEach(button => button.addEventListener("click", () => handleAction(button.dataset.action, button.dataset.id, button.dataset.type)));
+      document.querySelectorAll("[data-page-link]").forEach(button => button.addEventListener("click", () => document.querySelector(`[data-page="${button.dataset.pageLink}"]`).click()));
+      const search = document.querySelector("[data-search]");
+      if (search) search.addEventListener("input", event => { const position = event.target.selectionStart; searchQuery = event.target.value; render(); const next = document.querySelector("[data-search]"); next.focus(); next.setSelectionRange(position, position); });
+      const filter = document.getElementById("stock-filter");
+      if (filter) filter.addEventListener("change", event => { stockFilter = event.target.value; render(); });
+      document.querySelectorAll("[data-action='view-invoice']").forEach(button => button.addEventListener("click", () => showInvoice(button.dataset.id)));
+    }
+    function handleAction(action, id, type) {
+      if (action === "import-data") showImportForm();
+      if (action === "clear-data") clearAllData();
+      if (action === "add-product") showProductForm();
+      if (action === "edit-product") showProductForm(getProduct(id));
+      if (action === "delete-product") deleteProduct(id);
+      if (action === "new-sale") showSaleForm();
+      if (action === "stock-in") showStockForm();
+      if (action === "add-customer" || action === "edit-customer") showPersonForm("customers", action === "edit-customer" ? data.customers.find(p => p.id === id) : null);
+      if (action === "add-employee" || action === "edit-employee") showPersonForm("employees", action === "edit-employee" ? data.employees.find(p => p.id === id) : null);
+      if (action === "delete-person") deletePerson(id, type);
+    }
+    function showModal(title, body, onSubmit, submitText = "Lưu thông tin") {
+      const root = document.getElementById("overlay-root");
+      root.innerHTML = `<div class="modal-backdrop"><form class="modal"><div class="modal-head"><h2>${title}</h2><button class="modal-close" type="button" aria-label="Đóng">×</button></div><div class="modal-body">${body}</div><div class="modal-foot"><button class="btn btn-secondary" type="button" data-close>Hủy</button><button class="btn btn-primary" type="submit">${submitText}</button></div></form></div>`;
+      const backdrop = root.querySelector(".modal-backdrop");
+      root.querySelector(".modal-close").addEventListener("click", closeModal);
+      root.querySelector("[data-close]").addEventListener("click", closeModal);
+      backdrop.addEventListener("click", event => { if (event.target === backdrop) closeModal(); });
+      root.querySelector("form").addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = root.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        try {
+          if (await onSubmit(new FormData(event.currentTarget)) !== false) closeModal();
+        } catch (error) {
+          console.error("Không thể xử lý thao tác:", error);
+          toast(error.message || "Không thể xử lý dữ liệu.");
+        } finally {
+          if (root.contains(submit)) submit.disabled = false;
+        }
+      });
+      const first = root.querySelector("input, select"); if (first) first.focus();
+    }
+    function closeModal() { document.getElementById("overlay-root").innerHTML = ""; }
+    const importTypes = {
+      products: { label: "Sản phẩm", prefix: "SP", aliases: { id: ["id", "ma", "masanpham", "productid", "sku", "code"], name: ["name", "ten", "tensanpham", "product", "productname"], category: ["category", "danhmuc"], price: ["price", "giaban", "sellprice"], cost: ["cost", "gianhap", "purchaseprice"], stock: ["stock", "tonkho", "quantity", "soluong"], minStock: ["minstock", "tontoithieu"], unit: ["unit", "donvi"], icon: ["icon", "emoji"] } },
+      customers: { label: "Khách hàng", prefix: "KH", aliases: { id: ["id", "ma", "makhachhang", "customerid", "code"], name: ["name", "ten", "hoten", "customername"], phone: ["phone", "sodienthoai", "dienthoai", "mobile"], email: ["email"], joined: ["joined", "ngaythamgia", "createdat"], spent: ["spent", "tongchitieu", "totalspent"] } },
+      employees: { label: "Nhân viên", prefix: "NV", aliases: { id: ["id", "ma", "manhanvien", "employeeid", "code"], name: ["name", "ten", "hoten", "employeename"], phone: ["phone", "sodienthoai", "dienthoai", "mobile"], role: ["role", "vaitro", "chucvu"], status: ["status", "trangthai"] } },
+      invoices: { label: "Hóa đơn", prefix: "HD", aliases: { id: ["id", "mahoadon", "invoiceid", "invoiceno", "code"], date: ["date", "ngayban", "invoicedate"], customerId: ["customerid", "makhachhang"], customerName: ["customername", "tenkhachhang", "customer"], productId: ["productid", "masanpham", "sku"], productName: ["productname", "tensanpham", "product"], qty: ["qty", "quantity", "soluong"], price: ["price", "dongia", "unitprice"] } },
+      purchases: { label: "Giao dịch bán lẻ", prefix: "GD", aliases: { customerId: ["customerid", "customer", "makhachhang"], age: ["age", "tuoi"], gender: ["gender", "gioitinh"], category: ["category", "danhmuc"], itemPurchased: ["itempurchased", "product", "productname", "tensanpham", "sanpham"], amount: ["amount", "revenue", "salesamount", "thanhtien"], season: ["season", "mua"], paymentMethod: ["paymentmethod", "payment", "phuongthucthanhtoan"], itemRating: ["itemrating", "rating", "danhgia"], discountApplied: ["discountapplied", "discountappliedpercent", "discountpercentage", "discount"], previousPurchases: ["previouspurchases", "previouspurchase", "solanmuatruoc"] } }
+    };
+    function normalizeHeader(value) {
+      return String(value).trim().toLocaleLowerCase("vi").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
+    }
+    function parseCSV(text) {
+      const source = text.replace(/^\uFEFF/, "");
+      const firstLine = source.split(/\r?\n/, 1)[0] || "";
+      let commas = 0, semicolons = 0, quoted = false;
+      for (let index = 0; index < firstLine.length; index++) {
+        if (firstLine[index] === '"' && firstLine[index + 1] === '"') index++;
+        else if (firstLine[index] === '"') quoted = !quoted;
+        else if (!quoted && firstLine[index] === ",") commas++;
+        else if (!quoted && firstLine[index] === ";") semicolons++;
+      }
+      const delimiter = semicolons > commas ? ";" : ",";
+      const rows = [], row = [];
+      let cell = "", inQuotes = false;
+      for (let index = 0; index < source.length; index++) {
+        const char = source[index];
+        if (char === '"' && inQuotes && source[index + 1] === '"') { cell += '"'; index++; }
+        else if (char === '"') inQuotes = !inQuotes;
+        else if (!inQuotes && char === delimiter) { row.push(cell.trim()); cell = ""; }
+        else if (!inQuotes && (char === "\n" || char === "\r")) {
+          if (char === "\r" && source[index + 1] === "\n") index++;
+          row.push(cell.trim()); cell = "";
+          if (row.some(value => value !== "")) rows.push(row.slice());
+          row.length = 0;
+        } else cell += char;
+      }
+      row.push(cell.trim());
+      if (row.some(value => value !== "")) rows.push(row);
+      if (rows.length < 2) throw new Error("CSV cần có dòng tiêu đề và ít nhất một dòng dữ liệu.");
+      return { headers: rows[0].map(normalizeHeader), rows: rows.slice(1) };
+    }
+    function csvValue(headers, values, aliases) {
+      const index = headers.findIndex(header => aliases.includes(header));
+      return index < 0 ? "" : (values[index] || "").trim();
+    }
+    function numberFromCSV(value, label) {
+      const cleaned = String(value).replace(/[^\d-]/g, "");
+      const number = Number(cleaned);
+      if (!cleaned || !Number.isFinite(number) || number < 0) throw new Error(`${label} phải là số không âm.`);
+      return number;
+    }
+    function decimalFromCSV(value, label) {
+      const number = Number(String(value).trim().replace(/[$\s,]/g, ""));
+      if (!Number.isFinite(number) || number < 0) throw new Error(`${label} phải là số không âm.`);
+      return number;
+    }
+    function dateFromCSV(value) {
+      if (!value) return isoToday;
+      const iso = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) return `${iso[1]}-${String(iso[2]).padStart(2, "0")}-${String(iso[3]).padStart(2, "0")}`;
+      const local = value.match(/^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/);
+      if (local) return `${local[3]}-${String(local[2]).padStart(2, "0")}-${String(local[1]).padStart(2, "0")}`;
+      throw new Error(`Ngày "${value}" không hợp lệ. Dùng YYYY-MM-DD hoặc DD/MM/YYYY.`);
+    }
+    function rowsFromCSV(type, text) {
+      if (type === "purchases") return purchaseRowsFromCSV(text);
+      const { headers, rows } = parseCSV(text), config = importTypes[type];
+      const has = key => headers.some(header => config.aliases[key].includes(header));
+      const required = type === "products" ? ["name", "price"] :
+        type === "customers" || type === "employees" ? ["name"] : ["qty", "price"];
+      if (type === "invoices" && !has("productId") && !has("productName")) throw new Error("CSV hóa đơn cần cột productId hoặc productName.");
+      const missing = required.filter(key => !has(key));
+      if (missing.length) throw new Error(`CSV thiếu cột bắt buộc: ${missing.map(key => key === "name" ? "name/tên" : key).join(", ")}.`);
+      const records = rows.map((values, index) => {
+        const get = key => csvValue(headers, values, config.aliases[key]);
+        const line = index + 2;
+        if (type === "products") return {
+          id: get("id"), name: get("name"), category: get("category") || "Chưa phân loại",
+          price: numberFromCSV(get("price"), `Dòng ${line}, giá bán`),
+          cost: get("cost") ? numberFromCSV(get("cost"), `Dòng ${line}, giá nhập`) : 0,
+          stock: get("stock") ? numberFromCSV(get("stock"), `Dòng ${line}, tồn kho`) : 0,
+          minStock: get("minStock") ? numberFromCSV(get("minStock"), `Dòng ${line}, tồn tối thiểu`) : 5,
+          unit: get("unit") || "Cái", icon: get("icon") || "📦"
+        };
+        if (type === "customers") return {
+          id: get("id"), name: get("name"), phone: get("phone"), email: get("email"),
+          joined: get("joined") ? dateFromCSV(get("joined")) : isoToday,
+          spent: get("spent") ? numberFromCSV(get("spent"), `Dòng ${line}, tổng chi tiêu`) : 0
+        };
+        if (type === "employees") return {
+          id: get("id"), name: get("name"), phone: get("phone"),
+          role: get("role") || "Nhân viên", status: get("status") || "Đang làm việc"
+        };
+        return {
+          id: get("id"), date: get("date") ? dateFromCSV(get("date")) : isoToday,
+          customerId: get("customerId"), customerName: get("customerName") || "Khách lẻ",
+          productId: get("productId"), productName: get("productName"),
+          qty: numberFromCSV(get("qty"), `Dòng ${line}, số lượng`),
+          price: numberFromCSV(get("price"), `Dòng ${line}, đơn giá`)
+        };
+      });
+      if (records.some(record => !record.name && type !== "invoices")) throw new Error("Có dòng thiếu tên bắt buộc.");
+      return type === "invoices" ? groupInvoiceRows(records) : records;
+    }
+    function purchaseRowsFromCSV(text) {
+      const { headers, rows } = parseCSV(text), aliases = importTypes.purchases.aliases;
+      const has = key => headers.some(header => aliases[key].includes(header));
+      const missing = ["customerId", "category", "itemPurchased", "amount"].filter(key => !has(key));
+      if (missing.length) throw new Error(`Tệp giao dịch thiếu cột bắt buộc: ${missing.join(", ")}.`);
+      return rows.map((values, index) => {
+        const get = key => csvValue(headers, values, aliases[key]);
+        const line = index + 2;
+        const amount = decimalFromCSV(get("amount"), `Dòng ${line}, Amount`);
+        return {
+          id: "",
+          customerId: get("customerId"),
+          age: get("age") ? decimalFromCSV(get("age"), `Dòng ${line}, Age`) : null,
+          gender: get("gender") || "Không xác định",
+          category: get("category") || "Không xác định",
+          itemPurchased: get("itemPurchased") || "Không xác định",
+          amount,
+          season: get("season") || "Không xác định",
+          paymentMethod: get("paymentMethod") || "Không xác định",
+          itemRating: get("itemRating") ? decimalFromCSV(get("itemRating"), `Dòng ${line}, ItemRating`) : null,
+          discountApplied: get("discountApplied") ? decimalFromCSV(get("discountApplied"), `Dòng ${line}, DiscountApplied`) : null,
+          previousPurchases: get("previousPurchases") ? decimalFromCSV(get("previousPurchases"), `Dòng ${line}, PreviousPurchases`) : null
+        };
+      });
+    }
+    function groupInvoiceRows(rows) {
+      const invoices = new Map();
+      rows.forEach((row, index) => {
+        const id = row.id || `ROW-${index + 1}`;
+        if (!invoices.has(id)) invoices.set(id, { id: row.id, date: row.date, customerId: row.customerId, customerName: row.customerName, items: [], total: 0, status: "Hoàn thành" });
+        const invoice = invoices.get(id);
+        const product = getProduct(row.productId) || data.products.find(item => row.productName && item.name.toLocaleLowerCase("vi") === row.productName.toLocaleLowerCase("vi"));
+        const productName = row.productName || product?.name || row.productId;
+        if (!productName) throw new Error(`Dòng hóa đơn ${index + 2} cần mã hoặc tên sản phẩm.`);
+        invoice.items.push({ productId: product?.id || row.productId || "", name: productName, qty: row.qty, price: row.price });
+        invoice.total += row.qty * row.price;
+      });
+      return [...invoices.values()];
+    }
+    function mergeRecords(existing, incoming, prefix) {
+      const result = existing.slice();
+      incoming.forEach(record => {
+        const item = { ...record };
+        if (!item.id) item.id = idFor(prefix, result);
+        const index = result.findIndex(current => current.id === item.id);
+        if (index >= 0) result[index] = item;
+        else result.push(item);
+      });
+      return result;
+    }
+    function normalizeJSONRecords(key, records, existing) {
+      const prefixes = { products: "SP", customers: "KH", employees: "NV", invoices: "HD", stockLogs: "NK", purchases: "GD" };
+      const normalized = [];
+      records.forEach((record, index) => {
+        if (!record || typeof record !== "object" || Array.isArray(record)) throw new Error(`Bản ghi ${index + 1} trong ${key} không hợp lệ.`);
+        const item = { ...record, id: record.id == null ? "" : String(record.id) };
+        if (key === "invoices") {
+          if (!Array.isArray(item.items) || !item.items.length) throw new Error(`Hóa đơn ${item.id || index + 1} cần có danh sách items.`);
+          item.items = item.items.map(line => {
+            if (!line || typeof line !== "object" || !Number.isFinite(Number(line.qty)) || Number(line.qty) <= 0 || !Number.isFinite(Number(line.price)) || Number(line.price) < 0) throw new Error(`Sản phẩm trong hóa đơn ${item.id || index + 1} không hợp lệ.`);
+            return { ...line, productId: String(line.productId || ""), name: String(line.name || line.productName || line.productId || "Sản phẩm"), qty: Number(line.qty), price: Number(line.price) };
+          });
+          item.total = Number.isFinite(Number(item.total)) && Number(item.total) >= 0 ? Number(item.total) : item.items.reduce((sum, line) => sum + line.qty * line.price, 0);
+          item.date = dateFromCSV(String(item.date || ""));
+          item.customerName = String(item.customerName || "Khách lẻ");
+          item.status = String(item.status || "Hoàn thành");
+        }
+        if (!item.id) item.id = idFor(prefixes[key], [...existing, ...normalized]);
+        normalized.push(item);
+      });
+      return normalized;
+    }
+    function showImportForm() {
+      const typeOptions = Object.entries(importTypes).map(([key, value]) => `<option value="${key}">${value.label}</option>`).join("");
+      const body = `<div class="form-grid">
+        <div class="field full"><label>Chọn tệp dữ liệu (.csv hoặc .json)</label><input type="file" name="file" accept=".csv,.json,text/csv,application/json" required></div>
+        <div class="field"><label>Loại dữ liệu CSV</label><select name="type">${typeOptions}</select></div>
+        <div class="field"><label>Cách nhập</label><select name="mode"><option value="replace">Thay thế dữ liệu loại này</option><option value="merge">Gộp / cập nhật theo mã</option></select></div>
+        <div class="field full" style="padding:12px;border-radius:8px;background:#f7f8fc;color:#68748b;font-size:11px;line-height:1.6">
+          CSV dùng dòng đầu làm tiêu đề, UTF-8; chấp nhận dấu phẩy hoặc chấm phẩy. Giao dịch bán lẻ như tệp của bạn: <b>CustomerID, Age, Gender, Category, ItemPurchased, Amount, Season, PaymentMethod, ItemRating, DiscountApplied(%), PreviousPurchases</b>. Sản phẩm: <b>name, category, price, cost, stock, minStock, unit, id</b>. Khách hàng: <b>name, phone, email, joined, spent</b>. Nhân viên: <b>name, phone, role, status</b>. Hóa đơn: mỗi dòng là một sản phẩm, gồm <b>invoiceId, date, customerName, productId hoặc productName, qty, price</b>. Ngày: YYYY-MM-DD hoặc DD/MM/YYYY. JSON dùng cấu trúc gồm products, customers, employees, invoices, stockLogs, purchases.
+        </div>
+      </div>`;
+      showModal("Tải dữ liệu để phân tích", body, async form => {
+        const file = form.get("file");
+        if (!file) { toast("Hãy chọn tệp CSV hoặc JSON."); return false; }
+        const text = await file.text(), mode = form.get("mode");
+        if (file.name.toLocaleLowerCase().endsWith(".json")) {
+          let parsed;
+          try { parsed = JSON.parse(text); } catch { throw new Error("Tệp JSON không đúng định dạng."); }
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("JSON phải là một đối tượng dữ liệu cửa hàng.");
+          const validKeys = ["products", "customers", "employees", "invoices", "stockLogs", "purchases"];
+          const supplied = validKeys.filter(key => Object.prototype.hasOwnProperty.call(parsed, key));
+          if (!supplied.length || supplied.some(key => !Array.isArray(parsed[key]))) throw new Error("JSON cần chứa ít nhất một danh sách hợp lệ: products, customers, employees, invoices hoặc stockLogs.");
+          supplied.forEach(key => {
+            const prefix = key === "products" ? "SP" : key === "customers" ? "KH" : key === "employees" ? "NV" : key === "invoices" ? "HD" : key === "purchases" ? "GD" : "NK";
+            const records = normalizeJSONRecords(key, parsed[key], data[key]);
+            data[key] = mode === "merge" ? mergeRecords(data[key], records, prefix) : mergeRecords([], records, prefix);
+          });
+          persist(); currentPage = "reports"; document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.page === currentPage)); render();
+          toast(`Đã tải ${supplied.map(key => importTypes[key]?.label || "nhập kho").join(", ")} từ JSON.`);
+          return true;
+        }
+        const type = form.get("type");
+        const records = rowsFromCSV(type, text);
+        const prefix = importTypes[type].prefix;
+        data[type] = mode === "merge" ? mergeRecords(data[type], records, prefix) : mergeRecords([], records, prefix);
+        persist(); currentPage = "reports"; document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.page === currentPage)); render();
+        toast(`Đã tải ${records.length} ${importTypes[type].label.toLocaleLowerCase("vi")} từ CSV. Báo cáo đã cập nhật.`);
+        return true;
+      }, "Tải lên");
+      const fileInput = document.querySelector('#overlay-root input[name="file"]');
+      fileInput.addEventListener("change", async () => {
+        const file = fileInput.files[0];
+        if (!file || file.name.toLocaleLowerCase().endsWith(".json")) return;
+        try {
+          const { headers } = parseCSV(await file.text());
+          if (["customerid", "category", "itempurchased", "amount"].every(header => headers.includes(header))) {
+            document.querySelector('#overlay-root select[name="type"]').value = "purchases";
+          }
+        } catch (error) {
+          toast(error.message || "Không thể đọc tiêu đề CSV.");
+        }
+      });
+    }
+    function clearAllData() {
+      if (!confirm("Xóa toàn bộ sản phẩm, khách hàng, nhân viên, hóa đơn và lịch sử nhập kho trên trình duyệt này? Không thể hoàn tác.")) return;
+      data = structuredClone(initialData);
+      localStorage.removeItem(STORE_KEY);
+      currentPage = "dashboard";
+      document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.page === currentPage));
+      render(); toast("Đã xóa toàn bộ dữ liệu.");
+    }
+    function field(label, name, value = "", type = "text", required = true, extra = "") {
+      return `<div class="field"><label>${label}</label><input name="${name}" type="${type}" value="${escapeHTML(value)}" ${required ? "required" : ""} ${extra}></div>`;
+    }
+    function showProductForm(product = null) {
+      const editing = Boolean(product);
+      const body = `<div class="form-grid">${field("Tên sản phẩm", "name", product?.name || "", "text", true, 'placeholder="Ví dụ: Cà phê rang xay"')}${field("Danh mục", "category", product?.category || "", "text", true, 'placeholder="Ví dụ: Đồ uống"')}${field("Giá bán (đ)", "price", product?.price ?? "", "number", true, "min=0")}${field("Giá nhập (đ)", "cost", product?.cost ?? "", "number", true, "min=0")}${field("Số lượng tồn", "stock", product?.stock ?? 0, "number", true, "min=0")}${field("Mức tồn tối thiểu", "minStock", product?.minStock ?? 5, "number", true, "min=0")}${field("Đơn vị tính", "unit", product?.unit || "Cái")}${field("Biểu tượng (emoji)", "icon", product?.icon || "📦", "text", false, 'maxlength="4"')}</div>`;
+      showModal(editing ? "Cập nhật sản phẩm" : "Thêm sản phẩm mới", body, form => {
+        const item = Object.fromEntries(form.entries());
+        item.price = Number(item.price); item.cost = Number(item.cost); item.stock = Number(item.stock); item.minStock = Number(item.minStock);
+        if ([item.price, item.cost, item.stock, item.minStock].some(value => !Number.isFinite(value) || value < 0)) { toast("Vui lòng nhập số tiền và số lượng hợp lệ."); return false; }
+        if (editing) Object.assign(product, item);
+        else data.products.unshift({ id: idFor("SP", data.products), ...item });
+        persist(); render(); toast(editing ? "Đã cập nhật sản phẩm." : "Đã thêm sản phẩm mới.");
+      });
+    }
+    function showStockForm() {
+      if (!data.products.length) return toast("Hãy thêm sản phẩm trước khi nhập kho.");
+      const options = data.products.map(product => `<option value="${escapeHTML(product.id)}">${escapeHTML(product.name)} · tồn ${product.stock}</option>`).join("");
+      const body = `<div class="form-grid"><div class="field full"><label>Sản phẩm</label><select name="productId" required>${options}</select></div>${field("Số lượng nhập", "qty", 1, "number", true, "min=1 step=1")}<div class="field"><label>Ngày nhập</label><input name="date" type="date" value="${isoToday}" required></div>${field("Ghi chú / nhà cung cấp", "note", "", "text", false, 'placeholder="Không bắt buộc"')}</div>`;
+      showModal("Ghi nhận nhập hàng", body, form => {
+        const item = Object.fromEntries(form.entries()), product = getProduct(item.productId), qty = Number(item.qty);
+        if (!product || !Number.isInteger(qty) || qty < 1) { toast("Số lượng nhập phải là số nguyên lớn hơn 0."); return false; }
+        product.stock += qty;
+        data.stockLogs.unshift({ id: idFor("NK", data.stockLogs), date: item.date, productId: product.id, productName: product.name, qty, note: item.note || "Nhập hàng bổ sung" });
+        persist(); render(); toast(`Đã nhập ${qty} ${product.unit.toLowerCase()} ${product.name}.`);
+      }, "Xác nhận nhập");
+    }
+    function showSaleForm() {
+      if (!data.products.length) return toast("Hãy thêm sản phẩm trước khi tạo hóa đơn.");
+      const options = data.products.map(product => `<option value="${escapeHTML(product.id)}" ${product.stock <= 0 ? "disabled" : ""}>${escapeHTML(product.name)} · ${money(product.price)} · tồn ${product.stock}</option>`).join("");
+      const customerOptions = `<option value="">Khách lẻ</option>` + data.customers.map(customer => `<option value="${escapeHTML(customer.id)}">${escapeHTML(customer.name)} · ${escapeHTML(customer.phone)}</option>`).join("");
+      const body = `<div class="form-grid"><div class="field full"><label>Khách hàng</label><select name="customerId">${customerOptions}</select></div><div class="field full"><label>Sản phẩm</label><select name="productId" required>${options}</select></div>${field("Số lượng", "qty", 1, "number", true, "min=1 step=1")}<div class="field"><label>Ngày bán</label><input name="date" type="date" value="${isoToday}" required></div><div class="field full" id="sale-preview" style="padding:10px;border-radius:8px;background:#f7f8fc;color:#68748b;font-size:12px"></div></div>`;
+      showModal("Tạo hóa đơn bán hàng", body, form => {
+        const item = Object.fromEntries(form.entries()), product = getProduct(item.productId), qty = Number(item.qty);
+        if (!product || !Number.isInteger(qty) || qty < 1) { toast("Số lượng bán phải là số nguyên lớn hơn 0."); return false; }
+        if (qty > product.stock) { toast(`Tồn kho không đủ. Hiện chỉ còn ${product.stock} ${product.unit.toLowerCase()}.`); return false; }
+        product.stock -= qty;
+        const customer = data.customers.find(person => person.id === item.customerId);
+        const invoice = { id: idFor("HD", data.invoices), date: item.date, customerId: customer?.id || "", customerName: customer?.name || "Khách lẻ", items: [{ productId: product.id, name: product.name, qty, price: product.price }], total: product.price * qty, status: "Hoàn thành" };
+        data.invoices.unshift(invoice);
+        if (customer) customer.spent = (customer.spent || 0) + invoice.total;
+        persist(); render(); toast(`Đã tạo hóa đơn ${invoice.id}.`);
+      }, "Tạo hóa đơn");
+      const productSelect = document.querySelector('[name="productId"]'), qtyInput = document.querySelector('[name="qty"]');
+      const updatePreview = () => {
+        const product = getProduct(productSelect.value), qty = Number(qtyInput.value) || 0;
+        document.getElementById("sale-preview").textContent = product ? `Đơn giá ${money(product.price)}  ×  ${qty}  =  ${money(product.price * qty)}` : "Chọn sản phẩm để xem thành tiền";
+      };
+      productSelect.addEventListener("change", updatePreview); qtyInput.addEventListener("input", updatePreview); updatePreview();
+    }
+    function showPersonForm(type, person = null) {
+      const customer = type === "customers", editing = Boolean(person);
+      const body = `<div class="form-grid">${field("Họ và tên", "name", person?.name || "")}${field("Số điện thoại", "phone", person?.phone || "", "tel")}${customer ? `${field("Email", "email", person?.email || "", "email", false)}${!editing ? field("Ngày tham gia", "joined", isoToday, "date") : ""}` : `<div class="field"><label>Vị trí</label><select name="role"><option ${person?.role === "Quản lý" ? "selected" : ""}>Quản lý</option><option ${person?.role === "Nhân viên bán hàng" ? "selected" : ""}>Nhân viên bán hàng</option><option ${person?.role === "Nhân viên kho" ? "selected" : ""}>Nhân viên kho</option><option ${person?.role === "Thu ngân" ? "selected" : ""}>Thu ngân</option></select></div><div class="field"><label>Trạng thái</label><select name="status"><option ${person?.status === "Đang làm việc" || !person ? "selected" : ""}>Đang làm việc</option><option ${person?.status === "Tạm nghỉ" ? "selected" : ""}>Tạm nghỉ</option></select></div>`}</div>`;
+      showModal(`${editing ? "Cập nhật" : "Thêm"} ${customer ? "khách hàng" : "nhân viên"}`, body, form => {
+        const item = Object.fromEntries(form.entries());
+        if (editing) Object.assign(person, item);
+        else data[type].unshift({ id: idFor(customer ? "KH" : "NV", data[type]), ...item, ...(customer ? { spent: 0 } : {}) });
+        persist(); render(); toast(editing ? "Đã cập nhật thông tin." : `Đã thêm ${customer ? "khách hàng" : "nhân viên"}.`);
+      });
+    }
+    function showInvoice(id) {
+      const invoice = data.invoices.find(item => item.id === id);
+      if (!invoice) return;
+      const rows = invoice.items.map(item => `<tr><td>${escapeHTML(item.name)}</td><td>${item.qty}</td><td>${money(item.price)}</td><td>${money(item.qty * item.price)}</td></tr>`).join("");
+      showModal(`Chi tiết hóa đơn ${escapeHTML(invoice.id)}`, `<div style="font-size:12px;color:#77839a;line-height:1.9;margin-bottom:15px">Ngày bán: <b style="color:var(--ink)">${dateText(invoice.date)}</b><br>Khách hàng: <b style="color:var(--ink)">${escapeHTML(invoice.customerName)}</b></div><div class="table-scroll"><table><thead><tr><th>Sản phẩm</th><th>SL</th><th>Đơn giá</th><th>Thành tiền</th></tr></thead><tbody>${rows}</tbody></table></div><div style="text-align:right;padding-top:15px;font-weight:750">Tổng cộng: ${money(invoice.total)}</div>`, () => {}, "Đóng");
+      const form = document.querySelector(".modal form");
+      form.addEventListener("submit", event => { event.preventDefault(); closeModal(); });
+      document.querySelector("[data-close]").textContent = "Đóng";
+    }
+    function deleteProduct(id) {
+      const product = getProduct(id);
+      if (!product) return;
+      if (data.invoices.some(invoice => invoice.items.some(item => item.productId === id))) return toast("Không thể xóa sản phẩm đã có trong hóa đơn.");
+      if (!confirm(`Xóa sản phẩm “${product.name}”?`)) return;
+      data.products = data.products.filter(item => item.id !== id); persist(); render(); toast("Đã xóa sản phẩm.");
+    }
+    function deletePerson(id, type) {
+      const person = data[type].find(item => item.id === id);
+      if (!person || !confirm(`Xóa hồ sơ “${person.name}”?`)) return;
+      if (type === "customers" && data.invoices.some(invoice => invoice.customerId === id)) return toast("Không thể xóa khách hàng đã có hóa đơn.");
+      data[type] = data[type].filter(item => item.id !== id); persist(); render(); toast("Đã xóa hồ sơ.");
+    }
+    let toastTimer;
+    function toast(message) {
+      document.querySelector(".toast")?.remove();
+      const element = document.createElement("div"); element.className = "toast"; element.textContent = message;
+      document.body.appendChild(element); clearTimeout(toastTimer); toastTimer = setTimeout(() => element.remove(), 3000);
+    }
+    window.addEventListener("resize", () => { if (currentPage === "dashboard" || currentPage === "reports") drawRevenueChart(); });
+    window.addEventListener("storage", event => { if (event.key === STORE_KEY) { data = loadData(); render(); } });
+    render();
+  </script>
+</body>
+</html>
