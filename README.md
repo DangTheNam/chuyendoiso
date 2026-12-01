@@ -23,5 +23,6 @@ Chỉ dùng khóa anon/public trên trình duyệt. `service_role` chỉ đượ
 - Tải CSV khách hàng để khách hàng có thể chọn khi lập hóa đơn.
 - Báo cáo xuất workbook `.xlsx` gồm tổng quan, giao dịch, danh mục và sản phẩm.
 - CSV giao dịch có `CustomerID`, `Category`, `ItemPurchased`, `Amount` và các cột tùy chọn khác được nhận diện tự động.
+- CSV Retail/Warehouse có `YEAR`, `MONTH`, `ITEM CODE`, `ITEM DESCRIPTION`, `RETAIL SALES`, `RETAIL TRANSFERS`, `WAREHOUSE SALES` được tự nhận dạng; báo cáo số lượng theo kỳ/sản phẩm/nhà cung cấp. Tệp này không có giá bán hay tồn cuối kỳ nên không thể tính doanh thu tiền hoặc tồn kho hiện tại.
 
 Dữ liệu trong workbook được tạo ngay trên trình duyệt; báo cáo chỉ chứa các đơn vị tiền có trong tệp nguồn nếu tệp không khai báo tiền tệ.

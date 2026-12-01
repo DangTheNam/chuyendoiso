@@ -1,6 +1,6 @@
 create table if not exists public.store_data (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  payload jsonb not null default '{"products":[],"customers":[],"employees":[],"invoices":[],"stockLogs":[],"purchases":[]}'::jsonb,
+  payload jsonb not null default '{"products":[],"customers":[],"employees":[],"invoices":[],"stockLogs":[],"purchases":[],"warehouseSales":[],"warehouseMonths":[],"warehouseSuppliers":[],"warehouseTypes":[]}'::jsonb,
   updated_at timestamptz not null default now()
 );
 

@@ -7,7 +7,7 @@ const corsHeaders = {
 };
 
 const storeTable = "store_data";
-const dataKeys = ["products", "customers", "employees", "invoices", "stockLogs", "purchases"] as const;
+const dataKeys = ["products", "customers", "employees", "invoices", "stockLogs", "purchases", "warehouseSales", "warehouseMonths", "warehouseSuppliers", "warehouseTypes"] as const;
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
